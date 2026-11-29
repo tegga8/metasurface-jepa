@@ -153,7 +153,7 @@ target is used, separately from whether the design looks plausible.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figs/fig_pipeline.pdf}
+\includegraphics[width=0.92\textwidth]{figs/fig_pipeline.pdf}
 \caption{The whole pipeline in one view. Data at the left: the released corpus, factorised into
 occupancy and three parameters with known or unknown flags, then masked independently in the
 two families. Three encoders follow, for occupancy, scalars and the target spectrum, where only
@@ -171,7 +171,7 @@ three stages that are otherwise drawn as single boxes.
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\textwidth]{figs/architecture.pdf}
+\includegraphics[width=0.94\textwidth]{figs/architecture.pdf}
 \caption{Architecture. The student band (solid arrows) is the inference path. The teacher
 band (dashed) mirrors it: an exponential-moving-average copy of the occupancy encoder,
 modulated by a frozen FiLM driven by $\mathbf{c}$, produces the spectrum-conditioned target,
@@ -344,7 +344,7 @@ it move would let the objective reshape the representation the surrogate was tra
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.84\textwidth]{figs/blocks_enc.pdf}
+\includegraphics[width=0.78\textwidth]{figs/blocks_enc.pdf}
 \caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
 \end{figure}
 
@@ -406,13 +406,13 @@ These are starting values, not the corpus means, which are $(2.750,\ 0.828,\ 4.4
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.84\textwidth]{figs/blocks_fuse.pdf}
+\includegraphics[width=0.78\textwidth]{figs/blocks_fuse.pdf}
 \caption{Fusion. The $256$ occupancy tokens, $16$ goal tokens and one scalar-summary token share one token bus, are concatenated into $273$ tokens of width $192$, and pass through two transformer blocks, so the goal tokens read the geometry before any prediction is attempted.}\label{fig:blocks_fuse}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.84\textwidth]{figs/blocks_pred.pdf}
+\includegraphics[width=0.78\textwidth]{figs/blocks_pred.pdf}
 \caption{One GCLCT block from the eight-block stack. An affine-free layer norm and a FiLM modulation from the global spectrum vector precede each sub-layer, with a residual sum after every sub-layer; the middle sub-layer is the cross-attention over the $273$ fused tokens. The $257$ queries split into $256$ spatial outputs $\hat{\mathbf z}\in\mathbb{R}^{256\times192}$ and one scalar output $\hat{\mathbf s}_\Sigma\in\mathbb{R}^{1\times192}$.}\label{fig:blocks_pred}
 \end{figure}
 
@@ -609,7 +609,7 @@ correspondence.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.46\textwidth]{figs/masks.pdf}
+\includegraphics[width=0.40\textwidth]{figs/masks.pdf}
 \caption{What each regime reveals. White pixels are visible to the model and black pixels are
 hidden: (A) the whole cell is masked, so only the spectrum is supplied; (B) half the cell is
 visible and one parameter is known; (C) three quarters are visible and all three parameters are
@@ -640,7 +640,7 @@ the spectrum has to play, so retrofit has the lowest error and the weakest gate.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.88\textwidth]{figs/gate_ablation.png}
+\includegraphics[width=0.84\textwidth]{figs/gate_ablation.png}
 \caption{(a) Paired real-versus-deranged gate on the validation split, $512$ samples per seed
 and three seeds; bars are means, dots are the individual seeds, and the dashed line is the
 $0.75$ win rate fixed in advance. (b) Controlled ablations on the canonical battery, one factor
@@ -698,7 +698,7 @@ and the narrow resonances are not, consistent with regression towards the condit
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.66\textwidth]{figs/compare_grid.png}
+\includegraphics[width=0.60\textwidth]{figs/compare_grid.png}
 \caption{Ten held-out test items. Rows: ground truth; the base model in the pure
 inverse, partial and retrofit regimes; the symmetry variant in the same three regimes; and
 the released baseline in the pure inverse regime, the only regime it is defined for. Each
@@ -715,7 +715,7 @@ these particular panels.}\label{fig:designs}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figs/spectra_all.png}
+\includegraphics[width=0.96\textwidth]{figs/spectra_all.png}
 \caption{What the decoded designs actually do. The frozen forward surrogate evaluates each
 decoded design in regime A, the pure inverse case with a full occupancy mask and all three
 parameters unknown, and its response is plotted against the target spectrum for all ten

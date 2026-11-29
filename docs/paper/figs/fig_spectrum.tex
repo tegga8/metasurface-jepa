@@ -1,0 +1,43 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,decorations.pathreplacing}
+\newcommand{\pseudo}[1]{%
+  \begin{scope}[on background layer]
+    \fill[black!18] ($(#1.south east)+(0.14,0.10)$) -- ($(#1.north east)+(0.14,0.10)$)
+      -- (#1.north east) -- (#1.south east) -- cycle;
+    \fill[black!08] ($(#1.north west)+(0.14,0.10)$) -- ($(#1.north east)+(0.14,0.10)$)
+      -- (#1.north east) -- (#1.north west) -- cycle;
+    \draw[line width=0.3pt, black!50] ($(#1.north west)+(0.14,0.10)$)
+      -- ($(#1.north east)+(0.14,0.10)$) -- ($(#1.south east)+(0.14,0.10)$);
+  \end{scope}%
+}
+\begin{document}
+\begin{tikzpicture}[
+  >={Stealth[length=1.8mm]},
+  box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize,
+              inner sep=2.6pt, minimum height=6mm, line width=0.45pt},
+  op/.style={box, fill=blue!10},
+  film/.style={box, fill=orange!14},
+  tok/.style={box, fill=green!10},
+  outb/.style={box, fill=white, line width=0.8pt},
+  sum/.style={circle, draw, inner sep=0.5pt, font=\scriptsize, line width=0.45pt},
+  ar/.style={->, line width=0.5pt, black!85},
+  lab/.style={font=\scriptsize, inner sep=1pt},
+]
+
+\node[box] (sp) at (0,0) {target spectrum\\$[2,301]$};
+\node[tok, right=6mm of sp] (enc) {frozen released\\encoder};
+\node[tok, right=6mm of enc] (tk) {$301$ tokens\\$\mathbb{R}^{301\times256}$};
+\node[op, right=7mm of tk, yshift=6mm] (mean) {mean token\\$\to$ proj $384$};
+\node[op, right=7mm of tk, yshift=-6mm] (qry) {$16$ queries\\cross-attend};
+\node[outb, right=6mm of mean] (c) {$\mathbf{c}$\\$\mathbb{R}^{384}$};
+\node[outb, right=6mm of qry] (a) {$\mathbf{a}$\\$\mathbb{R}^{16\times384}$};
+\draw[ar] (sp) -- (enc);
+\draw[ar] (enc) -- (tk);
+\draw[ar] (tk.east) -- ++(3mm,0) |- (mean.west);
+\draw[ar] (tk.east) -- ++(3mm,0) |- (qry.west);
+\draw[ar] (mean) -- (c);
+\draw[ar] (qry) -- (a);
+\foreach \n in {sp,enc,tk,mean,qry,c,a} { \pseudo{\n} }
+\end{tikzpicture}
+\end{document}

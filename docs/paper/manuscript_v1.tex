@@ -278,6 +278,15 @@ own read-out term, which gives the branch a gradient path that does not pass thr
 predictor; without it the parameters reach the model only through a deep route that saturates
 easily.
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figs/fig_scalar.pdf}
+\caption{Scalar branch. Six numbers per sample, three physical values and three flags marking
+which of them are known, pass through a two-layer perceptron. Its outputs are the FiLM
+coefficients used by every occupancy-encoder block, one pair per block, and a single
+192-dimensional summary token that enters fusion.}\label{fig:scalar}
+\end{figure}
+
 \subsubsection{Occupancy branch}
 The occupancy encoder is a vision transformer~\cite{vit} over the cell. A convolution
 with kernel and stride four maps each non-overlapping $4\times4$ patch to a
@@ -306,6 +315,12 @@ and the two conditioning paths stay separable. This encoder never sees the spect
 spectrum reaches the model downstream, as goal tokens at fusion and as the global condition on
 the predictor.
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figs/blocks_enc.pdf}
+\caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
+\end{figure}
+
 \subsubsection{Spectrum branch}
 The spectrum goes through the released MetaDiT encoder~\cite{metadit}, which is frozen. It
 turns the $2\times301$ complex response into $301$ tokens of width $256$. Only the encoder is
@@ -328,10 +343,13 @@ every frequency to contribute, which averages away the narrow features that sepa
 similar targets. Freezing the encoder is deliberate too: it is a reference model, and letting
 it move would let the objective reshape the representation the surrogate was trained on.
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.78\textwidth]{figs/blocks_enc.pdf}
-\caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
+\includegraphics[width=0.90\textwidth]{figs/fig_spectrum.pdf}
+\caption{Spectrum branch. The released encoder is frozen and the read-outs are trained. The mean
+token projects to the global vector $\mathbf{c}$, which modulates every predictor block, and
+sixteen learned queries cross-attend to the $301$ frequency tokens to give the goal tokens
+$\mathbf{a}$.}\label{fig:spectrum}
 \end{figure}
 
 \subsection{Fusion transformer and the global-conditioned latent completion transformer (GCLCT)}

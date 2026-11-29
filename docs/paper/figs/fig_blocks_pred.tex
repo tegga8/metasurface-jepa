@@ -1,6 +1,6 @@
 \documentclass[tikz,border=3pt]{standalone}
 \usepackage{amsmath,amssymb}
-\usetikzlibrary{arrows.meta,positioning,calc,backgrounds}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,decorations.pathreplacing}
 \newcommand{\pseudo}[1]{%
   \begin{scope}[on background layer]
     \fill[black!18] ($(#1.south east)+(0.14,0.10)$) -- ($(#1.north east)+(0.14,0.10)$)

@@ -1,0 +1,67 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,decorations.pathreplacing}
+
+% pseudo-3D: two offset faces behind a node, one light direction for all blocks
+\newcommand{\pseudo}[1]{%
+  \begin{scope}[on background layer]
+    \fill[black!20] ($(#1.south east)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+      -- (#1.north east) -- (#1.south east) -- cycle;
+    \fill[black!10] ($(#1.north west)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+      -- (#1.north east) -- (#1.north west) -- cycle;
+    \draw[line width=0.35pt, black!55] ($(#1.north west)+(0.16,0.11)$)
+      -- ($(#1.north east)+(0.16,0.11)$) -- ($(#1.south east)+(0.16,0.11)$);
+    \draw[line width=0.35pt, black!55] (#1.north east) -- ($(#1.north east)+(0.16,0.11)$);
+    \draw[line width=0.35pt, black!55] (#1.south east) -- ($(#1.south east)+(0.16,0.11)$);
+  \end{scope}%
+}
+
+\begin{tikzpicture}[
+  >={Stealth[length=1.8mm]},
+  box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize,
+              inner sep=2.6pt, minimum height=6mm, line width=0.45pt},
+  op/.style={box, fill=blue!10},
+  film/.style={box, fill=orange!14},
+  tok/.style={box, fill=green!10},
+  outb/.style={box, fill=white, line width=0.8pt},
+  sum/.style={circle, draw, inner sep=0.5pt, font=\scriptsize, line width=0.45pt},
+  ar/.style={->, line width=0.5pt, black!85},
+  byp/.style={->, line width=0.45pt, black!60},
+  bus/.style={line width=0.5pt, black!85},
+  lab/.style={font=\scriptsize, inner sep=1pt},
+  hdr/.style={font=\small\bfseries, black!80},
+]
+
+\begin{document}
+
+\node[tok] (t1) at (0,0.5) {256 occ.};
+\node[tok] (t2) at (0,-0.3) {16 goal};
+\node[tok] (t3) at (0,-1.1) {1 scalar};
+\coordinate (b1) at ($(t1.east)+(1.55cm,0)$);
+\coordinate (b2) at ($(t2.east)+(1.55cm,0)$);
+\coordinate (b3) at ($(t3.east)+(1.55cm,0)$);
+\node[op, right=5mm of b2] (cc) {concat\\$\mathbb{R}^{273\times192}$};
+\draw[bus] (t1.east) -- (b1);
+\draw[bus] (t2.east) -- (b2);
+\draw[bus] (t3.east) -- (b3);
+\draw[bus] (b1) -- (b3);
+\draw[ar] (b2) -- (cc.west);
+\node[op, right=4mm of cc] (fs) {LN\\MHSA};
+\node[sum, right=2.8mm of fs] (q1) {$+$};
+\node[op, right=2.8mm of q1] (fm) {LN\\MLP};
+\node[sum, right=2.8mm of fm] (q2) {$+$};
+\node[outb, right=3.2mm of q2] (fo) {$\mathbf{f}$\\$\mathbb{R}^{273\times192}$};
+\foreach \a/\b in {cc/fs, fs/q1, q1/fm, fm/q2, q2/fo}
+  \draw[ar] (\a) -- (\b);
+\draw[byp] (cc.south) -- ++(0,-2.4mm) -| (q1.south);
+\draw[byp] (q1.south) -- ++(0,-4.6mm) -| (q2.south);
+\draw[decorate, decoration={brace, amplitude=3pt}, black!55]
+  ([yshift=4mm]fs.north west) -- ([yshift=4mm]fs.north -| q2.east)
+  node[midway, above=3pt, lab] {$\times\,2$};
+
+\foreach \n in {t1,t2,t3,cc,fs,fm,fo} {
+  \pseudo{\n}
+}
+
+\end{tikzpicture}
+\end{document}

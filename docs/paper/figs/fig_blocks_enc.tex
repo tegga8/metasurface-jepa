@@ -1,0 +1,60 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,decorations.pathreplacing}
+
+% pseudo-3D: two offset faces behind a node, one light direction for all blocks
+\newcommand{\pseudo}[1]{%
+  \begin{scope}[on background layer]
+    \fill[black!20] ($(#1.south east)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+      -- (#1.north east) -- (#1.south east) -- cycle;
+    \fill[black!10] ($(#1.north west)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+      -- (#1.north east) -- (#1.north west) -- cycle;
+    \draw[line width=0.35pt, black!55] ($(#1.north west)+(0.16,0.11)$)
+      -- ($(#1.north east)+(0.16,0.11)$) -- ($(#1.south east)+(0.16,0.11)$);
+    \draw[line width=0.35pt, black!55] (#1.north east) -- ($(#1.north east)+(0.16,0.11)$);
+    \draw[line width=0.35pt, black!55] (#1.south east) -- ($(#1.south east)+(0.16,0.11)$);
+  \end{scope}%
+}
+
+\begin{tikzpicture}[
+  >={Stealth[length=1.8mm]},
+  box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize,
+              inner sep=2.6pt, minimum height=6mm, line width=0.45pt},
+  op/.style={box, fill=blue!10},
+  film/.style={box, fill=orange!14},
+  tok/.style={box, fill=green!10},
+  outb/.style={box, fill=white, line width=0.8pt},
+  sum/.style={circle, draw, inner sep=0.5pt, font=\scriptsize, line width=0.45pt},
+  ar/.style={->, line width=0.5pt, black!85},
+  byp/.style={->, line width=0.45pt, black!60},
+  bus/.style={line width=0.5pt, black!85},
+  lab/.style={font=\scriptsize, inner sep=1pt},
+  hdr/.style={font=\small\bfseries, black!80},
+]
+
+\begin{document}
+
+\node[box, inner sep=1pt] (img) at (0,0) {\includegraphics[width=6mm]{occ_sample.png}};
+\node[lab, below=0pt of img] {$64\times64$};
+\node[op, right=4.5mm of img] (cv) {conv $4\!\times\!4$\\stride 4};
+\node[tok, right=3.5mm of cv] (tk) {256 tokens\\$\mathbb{R}^{256\times192}$};
+\node[op, right=3.5mm of tk] (sa) {LN\\MHSA};
+\node[sum, right=2.8mm of sa] (p1) {$+$};
+\node[op, right=2.8mm of p1] (ml) {LN\\MLP};
+\node[sum, right=2.8mm of ml] (p2) {$+$};
+\node[film, right=2.8mm of p2] (fi) {FiLM};
+\node[outb, right=3.2mm of fi] (zx) {$\mathbf{z}_x$\\$\mathbb{R}^{256\times192}$};
+\foreach \a/\b in {img/cv, cv/tk, tk/sa, sa/p1, p1/ml, ml/p2, p2/fi, fi/zx}
+  \draw[ar] (\a) -- (\b);
+\draw[byp] (tk.south) -- ++(0,-2.4mm) -| (p1.south);
+\draw[byp] (p1.south) -- ++(0,-4.6mm) -| (p2.south);
+\draw[decorate, decoration={brace, amplitude=3pt}, black!55]
+  ([yshift=4mm]sa.north west) -- ([yshift=4mm]sa.north -| fi.east)
+  node[midway, above=3pt, lab] {$\times\,6$};
+
+\foreach \n in {img,cv,tk,sa,ml,fi,zx} {
+  \pseudo{\n}
+}
+
+\end{tikzpicture}
+\end{document}

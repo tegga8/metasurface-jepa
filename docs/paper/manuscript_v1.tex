@@ -131,7 +131,8 @@ formulates design as conditional generation with a diffusion transformer~\cite{d
 the three-channel image and reports $0.0801$ MAE and $48.25$ accumulated error on the released
 test split. Other recent work places the solver inside the generator, as a physics loss or a
 repair stage, and reports on its own protocol~\cite{mxdiffusion,metasr}; we therefore do not
-rank against it. We keep MetaDiT's data, split and surrogate so that the numbers are
+rank against it. Large-scale pipelines in the same spirit\cite{largescale,vr,roadmap,revisit}
+make the network cheap compared with evaluating candidates. We keep MetaDiT's data, split and surrogate so that the numbers are
 comparable, and change three things. The design is stored as occupancy plus explicit
 parameters. The generator is a deterministic JEPA instead of a diffusion process. The spectral
 condition is held in place by a fixed modulation on the target.

@@ -32,8 +32,10 @@
   lossbox/.style={box, fill=yellow!10},
   ar/.style={->, line width=0.55pt, black!85},
   tarr/.style={->, dashed, line width=0.55pt, black!60},
-  filmarr/.style={->, dash pattern=on 0.9pt off 1.8pt, line cap=round, line width=0.9pt, black!85},
-  band/.style={draw=black!25, dashed, rounded corners=6pt, inner sep=10pt},
+  filmarr/.style={->, line width=0.8pt, black!85},
+  band/.style={draw=black!30, dashed, rounded corners=6pt, inner sep=10pt},
+  sband/.style={band, fill=blue!6},
+  tband/.style={band, fill=orange!8},
   lab/.style={font=\scriptsize, inner sep=1pt, black!70},
 ]
 
@@ -113,8 +115,8 @@
 \coordinate (tNE) at ($(lss.north east)+(0.36,0.28)$);
 \coordinate (tSW) at ($(parf.south west)+(-0.22,-0.26)$);
 \begin{scope}[on background layer]
-\node[band, fit=(occ)(par)(spe)(oe)(se)(pe)(ag)(fu)(gc)(cf)(od)(sd)(des)(prm)(sNE)(sSW)] (sband) {};
-\node[band, fit=(occf)(parf)(toe)(tse)(tgt)(lss)(tNE)(tSW)] (tband) {};
+\node[sband, fit=(occ)(par)(spe)(oe)(se)(pe)(ag)(fu)(gc)(cf)(od)(sd)(des)(prm)(sNE)(sSW)] (sband) {};
+\node[tband, fit=(occf)(parf)(toe)(tse)(tgt)(lss)(tNE)(tSW)] (tband) {};
 \end{scope}
 \node[lab, anchor=south west] at ([yshift=1pt]sband.north west) {student, inference path};
 \node[lab, anchor=south west] at ([yshift=1pt]tband.north west) {teacher, training only, no gradient};

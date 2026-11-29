@@ -50,27 +50,29 @@
 482005, Madhya Pradesh, India}}
 
 \abstract{
-Inverse design of metasurfaces is difficult for a reason that is usually stated too
-loosely: the target spectrum does not determine a unique geometry, so a model trained to
-minimise an output loss can satisfy that loss without ever using the spectrum. We address
-this directly and make the conditioning non-negotiable, at three levels. The design is
-factorised into a single-channel $64\times64$ occupancy map and three explicit physical
-parameters with known/unknown flags, so the geometry and the parameters can be masked
-independently and the model is never handed a parameter disguised as a pixel. The
-spectrum enters through the frozen MetaDiT spectrum encoder~\cite{metadit} and drives two separate pathways, a
-token-level goal that the predictor attends to and a global physics condition applied as a
-per-block FiLM modulation; a second, fixed copy of that modulation sits on the target
-encoder, so the target modulation itself cannot adapt to remove the spectral condition.
-The decoder predicts the full $64\times64$ cell. Because the released corpus is exactly
-invariant under the four-fold mirror group (verified over all 174{,}883 patterns), we also
-train a symmetry-constrained variant that predicts one $32\times32$ quadrant and mirrors
-it, and we report the measured trade-off rather than a free gain: exact symmetry in every
-output, at a small and reproducible cost in spectral error. The result is a deterministic,
-goal-conditioned generative model rather than a regressor: $11.4$M trainable parameters,
-about $2.9\times$ fewer than the released MetaDiT-S baseline, with a held-out test error
-of $0.0490\pm0.0013$ MAE against $0.0803$ measured under the same protocol. On a paired
-real-versus-deranged-goal test the true goal wins on $99.7\%$ of pure-inverse samples,
-$97.7\%$ with partial geometry and $93.0\%$ in retrofit.
+A metasurface is a flat optical element whose behaviour is set by the shape of its
+sub-wavelength structuring rather than by its bulk material, so designing one means finding
+a structure whose transmitted spectrum matches a target. The inverse problem is hard for two
+reasons: every candidate normally costs a full-wave simulation, and the map is one-to-many,
+so a target spectrum does not determine a unique geometry. We treat the task as
+representation learning rather than regression, using a joint-embedding predictive
+architecture (JEPA), a self-supervised design in which a network predicts the latent
+representation of a hidden part of an input from the visible remainder instead of
+reconstructing pixels. The design is factorised into a single-channel $64\times64$ occupancy
+map and three physical parameters carrying known/unknown flags, so geometry and parameters
+can be masked independently and the model is never handed a parameter disguised as a pixel.
+The target spectrum, encoded by a frozen released encoder, conditions the prediction twice:
+through sixteen goal tokens that reach a fusion stage, and through a global vector applied
+as per-block modulation. A fixed copy of that modulation sits on the target, so the
+objective cannot make the target spectrum-free and satisfy itself by ignoring the goal. The
+decoder predicts the full $64\times64$ cell; because the released corpus is exactly mirror
+symmetric, we also train a constrained variant that predicts one quadrant and mirrors it, and
+we report the measured trade-off rather than a free gain. The model is deterministic, has
+$11.4$M trainable parameters, about $2.9\times$ fewer than the released MetaDiT-S baseline,
+and reaches $0.0490\pm0.0013$ MAE on the held-out test split against $0.0803$ for the
+baseline scored under the same protocol. On a paired real-versus-deranged-goal test the true
+goal wins on $99.7\%$ of pure-inverse samples, $97.7\%$ with partial geometry and $93.0\%$ in
+retrofit.
 }
 
 \maketitle
@@ -93,10 +95,15 @@ share a weakness that is easy to miss: a network trained only to minimise an out
 loss may satisfy that loss without using the conditioning signal, because the training
 data alone supply enough structure to fit the marginal.
 
-This paper treats inverse design as representation learning. We adapt a
-joint-embedding predictive architecture (JEPA), in which a student predicts the latent
-representation of a masked region from visible context while an
-exponential-moving-average teacher supplies the target~\cite{ijepa}. Applied here, the
+This paper treats inverse design as representation learning. The idea we borrow is the
+joint-embedding predictive architecture (JEPA)~\cite{ijepa}. Instead of training a network to
+output the answer directly, one trains it to predict the internal representation of the part
+of the input it cannot see, using a slowly updated copy of itself as the teacher. The
+attraction for a design problem is that the model is rewarded for understanding what is
+missing, not for copying what is present, and the teacher gives it a target even where
+several answers are admissible. Concretely, a student predicts the latent representation of
+a masked region from the visible context while an exponential-moving-average teacher
+supplies the target. Applied here, the
 occupancy encoder sees a partially masked occupancy map together with scalar FiLM
 conditioning, and never the spectrum, so the geometry representation is built without any
 spectral information; the spectrum then conditions
@@ -282,7 +289,6 @@ the transformation is exact in both directions, masking can be applied to the oc
 and to the parameters as two independent operations, which is what makes the three
 regimes of Section~\ref{sec4} well defined.
 
-\subsection{Notation}
 
 The figures and the rest of this section use the following shorthand. LN is layer
 normalisation, applied per token across feature dimensions. MHSA is multi-head
@@ -406,7 +412,7 @@ the encoder is deliberate: it is a released reference model, and allowing it to 
 would let the objective reshape the very representation the surrogate was trained
 against.
 
-\subsection{Fusion transformer and GCLCT}
+\subsection{Fusion transformer and the global-conditioned latent completion transformer (GCLCT)}
 
 The three branches are concatenated after projection to a common width,
 \begin{equation}
@@ -957,7 +963,7 @@ A separate experiment in which guidance strength generated five candidates per t
 the measured spectra chose between them did not establish target-specific selection (10 of
 18 targets, $p=0.81$), and we do not claim it.
 
-\section{Conclusion and Future Scope}\label{sec5}
+\section{Conclusion}\label{sec5}
 
 We have presented a factorised, goal-conditioned JEPA for metasurface inverse design
 that treats masking of the geometry and of the parameters as independent operations,

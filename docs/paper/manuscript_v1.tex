@@ -151,7 +151,7 @@ target is used, separately from whether the design looks plausible.
 
 \section{Our Model}\label{sec3}
 
-Figure~\ref{fig:arch} gives the full data flow, and Figure~\ref{fig:blocks} opens the
+Figure~\ref{fig:arch} gives the full data flow, and Figures~\ref{fig:blocks_enc} to~\ref{fig:blocks_pred} opens the
 three stages that are otherwise drawn as single boxes.
 
 \begin{figure}[h]
@@ -659,7 +659,7 @@ MetaDiT-S~\cite{metadit} (reproduced) & 32.57M & 0.0803 & 48.34 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:gates} gives the paired result for the three regimes on the validation split,
+Fig.~\ref{fig:gate_abl}a gives the paired result for the three regimes on the validation split,
 $512$ samples per seed. A true spectrum produces a lower error than a mismatched one for
 $99.67\%$ of pure-inverse samples, $97.72\%$ of partial samples and $93.03\%$ of retrofit
 samples. All three clear the $0.75$ win rate we fixed in advance. That number is an acceptance
@@ -668,20 +668,17 @@ $0.9961/0.9961/0.9980$, $0.9805/0.9727/0.9785$ and $0.9375/0.9355/0.9180$. The o
 the amount of information given: the more of the design that is supplied, the smaller the part
 the spectrum has to play, so retrofit has the lowest error and the weakest gate.
 
-\begin{table}[h]
+\begin{figure}[H]
 \centering
-\caption{Paired real-versus-deranged gate on the validation split ($n=512$ per seed,
-three seeds).}\label{tab:gates}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-Regime & Masked fraction & Parameters revealed & Normalised spectral error $\downarrow$ & Gate $\uparrow$ \\
-\midrule
-A pure inverse & 1.000 & none & $0.136 \pm 0.005$ & $\mathbf{0.9967 \pm 0.0011}$ \\
-B partial & 0.492 & one & $0.102 \pm 0.003$ & $0.9772 \pm 0.0040$ \\
-C retrofit & 0.250 & all three & $\mathbf{0.064 \pm 0.002}$ & $0.9303 \pm 0.0110$ \\
-\botrule
-\end{tabular}
-\end{table}
+\includegraphics[width=\textwidth]{figs/gate_ablation.png}
+\caption{(a) Paired real-versus-deranged gate on the validation split, $512$ samples per seed
+and three seeds; bars are means, dots are the individual seeds, and the dashed line is the
+$0.75$ win rate fixed in advance. (b) Controlled ablations on the canonical battery, one factor
+at a time, test-split MAE; the base arm appears in both the size sweep and the objective
+comparison because it is the shared control.}\label{fig:gate_abl}
+\end{figure}
+
+
 
 \begin{table}[h]
 \centering
@@ -751,40 +748,6 @@ a free improvement. On the scalar-dependence probe the two models are indistingu
 that both sit near chance: $0.523$ and $0.519$ for the variant against $0.505$ and $0.529$ for
 the base model, all far below the $0.75$ threshold.
 
-\begin{table}[h]
-\centering
-\caption{Controlled ablations on the canonical battery. Unless stated otherwise every arm
-uses the \textbf{unconstrained} decoder, the full-resolution decoder without the symmetry
-constraint; the last block isolates the decoder change against the constrained model that
-Table~\ref{tab:benchmark} reports. Each block changes one factor against its own control.
-Values are test-split MAE and validation-split scenario gate A, mean over three seeds.
-The train-split rows change both the amount of data and the number of optimiser steps,
-which was scaled with training-set size, so they measure data allocation rather than the
-isolated effect of corpus size.}
-\label{tab:ablation}
-\begin{tabular}{@{}llccc@{}}
-\toprule
-Factor & Variant & Trainable & MAE $\downarrow$ & Gate A $\uparrow$ \\
-\midrule
-model size & S0 tiny & 2.19M & $0.0564 \pm 0.0003$ & 0.997 \\
- & S1 small & 4.23M & $0.0542 \pm 0.0028$ & 0.992 \\
- & S2 slim & 8.14M & $0.0518 \pm 0.0009$ & 0.995 \\
- & base & 11.40M & $\mathbf{0.0490 \pm 0.0013}$ & $\mathbf{0.9967}$ \\
- & L1 wide & 19.90M & $0.0531 \pm 0.0036$ & 0.996 \\
-\midrule
-objective & JEPA & 11.40M & $\mathbf{0.0490 \pm 0.0013}$ & $\mathbf{0.9967}$ \\
- & supervised only & 11.40M & $0.0922 \pm 0.0195$ & 0.9792 \\
-\midrule
-train split & 60/20/20 & 11.40M & $0.0544 \pm 0.0013$ & 0.994 \\
- & 50/25/25 & 11.40M & $0.0552 \pm 0.0018$ & 0.991 \\
- & 40/40/20 & 11.40M & $0.0619 \pm 0.0006$ & 0.992 \\
-\midrule
-decoder & unconstrained (base) & 11.40M & $0.0490 \pm 0.0013$ & 0.9967 \\
- & constrained & 11.57M & $0.0524 \pm 0.0014$ & 0.993 \\
-\botrule
-\end{tabular}
-\end{table}
-
 \subsection{Qualitative comparison}
 
 Figure~\ref{fig:designs} shows ten held-out test spectra decoded under all three regimes
@@ -822,7 +785,7 @@ decoded design in regime A, the pure inverse case with a full occupancy mask and
 parameters unknown, and its response is plotted against the target spectrum for all ten
 held-out items, real part above and imaginary part below in each column. This is the only regime in which
 the released baseline is defined, and no gate statistic is plotted here: the curves show
-the spectra, not the paired win fractions of Table~\ref{tab:gates}. The base curve comes
+the spectra, not the paired win fractions of Table~\ref{fig:gate_abl}. The base curve comes
 from the seed-42 base-architecture checkpoint and the variant curve from its seed-0 run, the
 same checkpoints as in Fig.~\ref{fig:designs}. All three
 models reproduce the broad shape, and all three smooth over the narrow resonances, which are

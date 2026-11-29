@@ -153,15 +153,18 @@ target is used, separately from whether the design looks plausible.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{figs/fig_pipeline.pdf}
-\caption{The whole pipeline in one view. Data at the left: the released corpus, factorised into
-occupancy and three parameters with known or unknown flags, then masked independently in the
-two families. Three encoders follow, for occupancy, scalars and the target spectrum, where only
-the released encoder is frozen. The branches meet at fusion, the predictor completes the latent
-over eight blocks, and the decoder returns the design and the parameters. A frozen forward
-surrogate scores the decoded design, which supplies the physics term; the dashed band is the
-teacher, which sees the complete cell and the true parameters and supplies the targets used by
-the latent terms. Solid arrows are trained, dashed arrows carry no gradient.}\label{fig:pipeline}
+\includegraphics[width=\textwidth]{figs/architecture.pdf}
+\caption{Architecture. The student band, filled and drawn with solid arrows, is the
+inference path. The teacher band below it is a dashed mirror: an exponential-moving-average copy
+of the occupancy encoder, modulated by a fixed FiLM driven by the global spectrum vector, gives
+the spectrum-conditioned target, and an EMA copy of the scalar branch gives the target FiLM and
+the scalar latent. The teacher never receives gradients. The student input is a real held-out
+sample with the masked patches in grey, so what the encoder hides is visible in the figure; the
+teacher receives the complete cell. The occupancy decoder is drawn with its stages: a
+$192\!\to\!96$ FiLM block taking $16\times16$ tokens to $32\times32$, two
+resolution-preserving FiLM blocks, and a $3\times3$ head returning the full $64\times64$ cell.
+The symmetry-constrained variant replaces the last stages with a $32\times32$ quadrant and a
+parameter-free mirror, and is reported as a variant in Section~\ref{sec4}.}\label{fig:pipeline}
 \end{figure}
 
 

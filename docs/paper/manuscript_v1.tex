@@ -609,12 +609,12 @@ correspondence.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{figs/masks.png}
-\caption{What each regime reveals. White pixels are visible to the model and black pixels are
-hidden: (A) the whole cell is masked, so only the target spectrum is supplied; (B) half the cell
-is visible and one parameter is known; (C) three quarters are visible and all three parameters
-are known. One mask is used for every sample in a regime, and the visible region is retained in
-the decoded output.}\label{fig:masks}
+\includegraphics[width=\textwidth]{figs/scenario_masks.png}
+\caption{What each regime hides, as produced by the evaluation harness. White pixels are
+visible to the model and black pixels are hidden. The top row is the true cell; row A masks the
+whole cell, so only the target spectrum is supplied; row B hides half the cell and reveals one
+parameter; row C hides a quarter and reveals all three. The visible region is retained in the
+decoded output.}\label{fig:masks}
 \end{figure}
 
 \subsection{Results}

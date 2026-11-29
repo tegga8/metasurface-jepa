@@ -292,30 +292,26 @@ positional embedding is added, so the encoder never sees the hidden pixels in an
 replaced before the convolution runs, so no statistic of the hidden pixels, not even their mean
 or their variance, can reach the encoder.
 
-The ordering matters: the mask token is substituted before the positional
-embedding is added, so a masked position still carries its location but nothing
-about its content. Adding the embedding first and masking afterwards would leak
-the patch through the position-dependent offset, which is the same class of leak
-that the broadcast tensor introduces for the lattice constant. The mask token is a
-single learned vector shared by all masked positions, so the decoder cannot tell
-how many neighbours a given masked token had.
+The order matters. The mask token replaces the patch before the positional embedding is
+added, so a hidden position keeps its location and loses its content. Adding the embedding
+first and masking afterwards would leak the patch through the positional offset, the same
+kind of leak the broadcast image has for the lattice constant. One learned vector serves every
+masked position, so the encoder cannot tell how many hidden neighbours a token had.
 
-Six pre-norm transformer blocks follow, each with six heads and an MLP ratio of four.
-Every block applies self-attention, a residual sum, an MLP, a second residual sum, and
-then the scalar FiLM transform. Layer normalisation is used without learned affine
-parameters so that all modulation enters through FiLM, which keeps the two conditioning
-paths separable. The occupancy encoder is spectrum-agnostic by construction: the spectrum reaches the
-model only downstream, as goal tokens in the fusion stage and as the global condition on
-the predictor, never as an input to this encoder.
+Six pre-norm blocks follow, each with six heads and an MLP ratio of four. A block applies
+self-attention, a residual sum, an MLP, a second residual sum, then the scalar FiLM transform.
+Layer normalisation has no learned affine parameters, so all modulation enters through FiLM
+and the two conditioning paths stay separable. This encoder never sees the spectrum. The
+spectrum reaches the model downstream, as goal tokens at fusion and as the global condition on
+the predictor.
 
 \subsubsection{Spectrum branch}
-The spectrum is processed by the released MetaDiT spectrum encoder~\cite{metadit},
-which is frozen. It maps the $2\times301$ complex response to $301$ tokens of width
-$256$. Only that encoder is frozen: the read-out layers below, which produce the global
-condition and the goal tokens, are trained. Two read-outs are taken. The mean token, projected to $384$ dimensions, gives
-the global condition $\mathbf{c}$, which summarises the overall electromagnetic
-behaviour the design must achieve. Sixteen learned queries cross-attend to the frequency
-tokens and give
+The spectrum goes through the released MetaDiT encoder~\cite{metadit}, which is frozen. It
+turns the $2\times301$ complex response into $301$ tokens of width $256$. Only the encoder is
+frozen. The read-outs below it, which produce the global condition and the goal tokens, are
+trained. There are two read-outs. The mean token, projected to $384$ dimensions, gives the
+global condition $\mathbf{c}$, a summary of the response the design must produce. Sixteen
+learned queries cross-attend to the frequency tokens and give
 \begin{equation}
 \mathbf{a} \in \mathbb{R}^{16\times384},
 \end{equation}
@@ -323,16 +319,13 @@ where each query specialises to a
 different aspect of the response, so fine structure survives instead of being averaged
 into a single vector. Both read-outs are projected to width $192$ downstream.
 
-The division of labour between the two read-outs is deliberate. The global vector
-answers ``what should this design do overall'', which is enough to set the family
-of the response but not to place a narrow resonance. The sixteen queries answer
-"which parts of the curve matter'', and because they enter as attention tokens the
-predictor can attend to one of them and ignore the rest. A single pooled vector
-forces every frequency to contribute, which averages away exactly the narrow
-features that distinguish two otherwise similar targets. Freezing
-the encoder is deliberate: it is a released reference model, and allowing it to move
-would let the objective reshape the very representation the surrogate was trained
-against.
+The two read-outs do different jobs. The global vector says what the design should do
+overall, which fixes the family of the response but cannot place a narrow resonance. The
+sixteen queries say which parts of the curve matter, and because they arrive as attention
+tokens the predictor can read one and ignore the rest. A single pooled vector would force
+every frequency to contribute, which averages away the narrow features that separate two
+similar targets. Freezing the encoder is deliberate too: it is a reference model, and letting
+it move would let the objective reshape the representation the surrogate was trained on.
 
 \begin{figure}[t]
 \centering
@@ -347,71 +340,54 @@ The three branches are concatenated after projection to a common width,
 \mathbf{f}=\mathrm{Fusion}\big([\mathbf{z}_x;\ \mathbf{a};\ \mathbf{s}_\Sigma\big])
 \in\mathbb{R}^{273\times192},
 \end{equation}
-with $256$ occupancy tokens, $16$ goal tokens and one scalar-summary token. The fusion
-module is a two-layer transformer; its role is to let goal tokens exchange information
-with the geometry before prediction while keeping the goal tokens separable from the geometry so that their effect can be
-measured on its own.
+with $256$ occupancy tokens, $16$ goal tokens and one summary token. Fusion is a two-layer
+transformer. Its job is to let the goal tokens read the geometry before prediction, and to
+keep them separable, so their effect can be measured.
 
-Three details matter for what follows. The sixteen goal tokens are projected from 384 to
-192 dimensions by a single linear map before concatenation, while the occupancy tokens
-arrive already at width 192 from the encoder, so the concatenation has a single width but two kinds of content: the geometry tokens carry
-spatial position through their own positional embedding, whereas the goal and summary tokens
-carry none, because neither has a location. The fusion stack is deliberately shallow, two blocks, because
-its job is not to reason about the design but to let the goal tokens read enough geometry
-to become useful context. Deeper fusion was not needed: the heavy reasoning happens in
-the predictor, and a deeper fusion stack would compete with it for capacity while adding
-attention cost over the longest sequence in the model.
+Two details matter later. The goal tokens are projected from $384$ to $192$ dimensions
+before concatenation, while the occupancy tokens arrive at $192$ from the encoder, so the
+sequence has one width and two kinds of content. Geometry tokens carry position. Goal and
+summary tokens carry none, because neither has a location. Fusion is also shallow on purpose.
+It is not where the reasoning happens, and a deeper stack would take capacity from the
+predictor and add attention cost over the longest sequence in the model.
 
-The reason the goal is split into two pathways at all is that one mechanism cannot do both
-jobs. A single pooled vector is a global statement about the response and is the right
-input for a per-block affine modulation, but it cannot express which part of a curve
-matters. A set of tokens can express that through attention, but as attention context it
-acts only where the queries look. Carrying both means the spectrum shapes every block's
-computation through FiLM while also being available as retrievable detail, and the two
-paths fail differently: the global path can be ignored if its modulation learns to be the
-identity, and the token path can be ignored if attention learns to look elsewhere. Neither
-can be removed silently without the other showing it.
+The goal is split into two pathways because one mechanism cannot do both jobs. A pooled
+vector states the response overall. That suits per-block modulation but cannot say which part
+of the curve matters. A set of tokens can say that through attention, but attention only acts
+where the queries look. With both, the spectrum shapes every block and is also available as
+detail. The two paths also fail differently. The global path can be ignored if its modulation
+learns the identity, and the token path can be ignored if attention looks elsewhere. Ignoring
+one leaves the other visible.
 
-Prediction is performed by a Goal-Conditioned Latent Completion Transformer (GCLCT) of
-depth eight. It consumes $257$ queries, one per cell token plus a single learned
-scalar query, and attends over the $273$ fused tokens. Each block applies an
-affine-free layer norm, a FiLM modulation from $\mathbf{c}$, self-attention among the
-queries, a second normalised FiLM and a cross-attention whose keys and values are the
-fused tokens, and a third normalised FiLM and an MLP, each with a residual sum. The
-FiLM generator is zero-initialised~\cite{dit}, so each block begins as the identity and
-must learn to use the condition; with eight blocks the condition acts at eight
-different depths rather than once.
+Prediction runs in a Goal-Conditioned Latent Completion Transformer (GCLCT) of depth eight.
+It takes $257$ queries, one per cell token plus one scalar query, and attends to the $273$
+fused tokens. A block applies a layer norm and a FiLM modulation from $\mathbf{c}$, then
+self-attention among the queries; a second layer norm, FiLM and cross-attention whose keys and
+values are the fused tokens; and a third layer norm, FiLM and MLP. Each sub-layer ends in a
+residual sum. The FiLM generator is zero-initialised~\cite{dit}, so every block starts as the
+identity and has to learn to use the condition. With eight blocks the condition acts at eight
+depths instead of once.
 
-The attention cost is modest because the query set is short: cross-attention is
-over $257\times273$ pairs rather than over the square of the context, and the
-context itself is only $273$ tokens. This is what allows the predictor to be the
-largest module in the model, eight blocks, $6.6$M parameters, more than half of
-the trainable budget, without making inference expensive. The $273$ fused tokens
-are recomputed once per sample, and the eight predictor blocks then operate on a
-fixed-size query set, so runtime scales with depth rather than with cell area.
+Attention is cheap here because the query set is short. Cross-attention covers
+$257\times273$ pairs, not the square of the context, and the context is only $273$ tokens.
+That is why the predictor can be the largest module, eight blocks and $6.6$M parameters, more
+than half the trainable budget, without slow inference. The fused tokens are computed once per
+sample, so runtime grows with depth and not with cell area. The output is $256$ geometry
+latents $\hat{\mathbf{z}}$ and one scalar latent $\hat{\mathbf{s}}_\Sigma$.
 
-The output splits into $256$ predicted geometry latents $\hat{\mathbf{z}}$ and one
-scalar latent $\hat{\mathbf{s}}_\Sigma$.
+Three properties are worth stating. First, the condition enters through one shared linear
+projection from $384$ to $192$, applied once, and that projection is not zero-initialised. What
+is zero-initialised is each block's own FiLM generator and gate, so at step zero every block is
+the identity and the model is a plain latent-completion transformer. Second, the queries are
+not the context. The fused tokens are keys and values, while the $257$ queries are rewritten at
+every block, which keeps cost independent of cell size. Third, the scalar query has no spatial
+position and is the one that becomes the scalar prediction, so the parameters are inferred from
+the same evidence as the geometry rather than by a separate head over a pooled vector.
 
-Three properties of this stack are worth stating explicitly. First, the condition enters
-through a single shared linear projection from 384 to 192 dimensions, applied once before
-the stack; it is not zero-initialised. What is zero-initialised, together with its gate, is
-each block's own FiLM generator, so at step zero every block is exactly the identity and
-the model begins as a plain latent-completion transformer: the conditioning is learned, not
-imposed, and it starts silent. Second, the queries are not the context: the $273$ fused tokens
-are keys and values, while the $257$ queries are a fixed-size set that is rewritten at
-every block. This is what keeps cost independent of cell size once the context exists, and
-it is why the predictor can hold more than half of the trainable parameters without
-dominating inference time. Third, the scalar query is the only query without a spatial
-position, and it is the one that becomes the scalar prediction; putting it in the same
-attention stack means the parameters are inferred with the same evidence as the geometry
-rather than by a separate head reading a pooled vector.
- The scalar latent is routed through a small
-three-headed perceptron to $(l,h,r)$; its final bias is initialised to the approximate
-in-distribution constants $(2.75,\ 0.75,\ 4.25)$ rather than to zero, so that a new run
-starts near the data rather than in the surrogate's dead region, where a zero geometry
-gives no usable gradient. These are approximate initial values and not the measured means
-of the corpus, which are $(2.750,\ 0.828,\ 4.489)$.
+That scalar latent passes through a three-headed perceptron to $(l,h,r)$. Its final bias starts
+at the approximate constants $(2.75,\ 0.75,\ 4.25)$ rather than at zero, so a new run begins
+near the data instead of in the surrogate's dead region, where zero geometry gives no gradient.
+These are starting values, not the corpus means, which are $(2.750,\ 0.828,\ 4.489)$.
 
 \begin{figure}[t]
 \centering
@@ -427,11 +403,10 @@ of the corpus, which are $(2.750,\ 0.828,\ 4.489)$.
 
 \subsection{Targets and the JEPA objective}
 
-Two exponential-moving-average targets are maintained, one for the occupancy encoder
-and one for the scalar encoder, with momentum ramped linearly from $0.996$ to $0.999$
-over the run. Three quantities are produced under no gradient, and they are named
-separately here because they are not compared by the same term. The plain geometry target
-applies only the scalar modulation of the teacher, on the complete unmasked cell,
+We keep two exponential-moving-average targets, one for the occupancy encoder and one for the
+scalar encoder, with momentum ramped from $0.996$ to $0.999$. Three quantities are produced
+without gradient. They are named separately because different terms compare against them. The
+plain geometry target applies only the teacher's scalar modulation, on the complete cell,
 \begin{equation}
 \mathbf{z}_y = E_{\mathrm{EMA}}\big(G;\;\mathrm{FiLM}_{s,\mathrm{EMA}}(
 \mathbf{s}_{\mathrm{true}})\big).
@@ -447,16 +422,15 @@ and the scalar target is the EMA summary of the known parameters,
 \mathbf{z}_y^{\mathrm{sc}} = \mathrm{Summary}_{\mathrm{EMA}}(
 \mathbf{s}_{\mathrm{true}}).
 \end{equation}
-The correspondence to the objective is then: $\mathcal{L}_{\mathrm{inv}}$,
-$\mathcal{L}_{\mathrm{var}}$ and $\mathcal{L}_{\mathrm{cov}}$ compare the predicted
-occupancy latents with $\mathbf{z}_y$ through the shared projector, on masked tokens;
-$\mathcal{L}_{\mathrm{cond}}$ compares the projected prediction with
-$\mathbf{z}_y^{\mathrm{spec}}$ by cosine similarity; and
+The terms pair as follows. $\mathcal{L}_{\mathrm{inv}}$, $\mathcal{L}_{\mathrm{var}}$ and
+$\mathcal{L}_{\mathrm{cov}}$ compare the predicted occupancy latents with $\mathbf{z}_y$
+through the shared projector, on masked tokens. $\mathcal{L}_{\mathrm{cond}}$ compares the
+projected prediction with $\mathbf{z}_y^{\mathrm{spec}}$ by cosine similarity, and
 $\mathcal{L}_{\mathrm{scal\text{-}t}}$ compares the predicted scalar latent with
-$\mathbf{z}_y^{\mathrm{sc}}$, again by cosine similarity. $\mathcal{L}_{\mathrm{occ}}$,
+$\mathbf{z}_y^{\mathrm{sc}}$ the same way. $\mathcal{L}_{\mathrm{occ}}$,
 $\mathcal{L}_{\mathrm{scalar}}$, $\mathcal{L}_{\mathrm{sum}}$ and
-$\mathcal{L}_{\mathrm{phys}}$ are the direct occupancy, scalar, known-scalar and
-surrogate terms and involve no target encoder at all.
+$\mathcal{L}_{\mathrm{phys}}$ are direct terms on occupancy, scalars, known scalars and the
+surrogate, and use no target encoder.
 
 The target-side spectral modulation is a separate, frozen set of linear FiLM heads,
 initialised with weight standard deviation $0.1$, scale bias one and shift bias zero. It is
@@ -466,12 +440,11 @@ guarantee than impossibility: the vector $\mathbf{c}$ it consumes comes from tra
 read-out layers, so whether the model actually uses the condition is decided by the paired
 evaluation of Section~\ref{sec4}, not by the architecture.
 
-The exponential-moving-average target is what makes the objective non-degenerate.
-If the target were the student's own output, the loss could be driven to zero by
-collapsing both branches to a constant; the moving average makes the target lag,
-so the target moves more slowly than the student. An EMA teacher is not by itself an
-anti-collapse mechanism: it supplies a slowly moving target, and the explicit anti-collapse
-terms are the variance and covariance regularisers of Section~\ref{sec:losses}. The
+The moving average is what keeps the objective from degenerating. If the target were the
+student's own output, both branches could collapse to a constant and the loss would go to
+zero. With an average, the target lags behind the student. The average is not itself an
+anti-collapse mechanism; that job belongs to the variance and covariance terms of
+Section~\ref{sec:losses}. The
 momentum ramp matters for the same reason: too fast a teacher at the start gives a
 target that moves with the student and the lag disappears, which is why the
 momentum is tied to the total step count rather than fixed.

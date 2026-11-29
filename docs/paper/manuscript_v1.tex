@@ -619,7 +619,7 @@ it preserves the statistics of the condition while destroying its correspondence
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.68\textwidth]{figs/masks.pdf}
+\includegraphics[width=0.55\textwidth]{figs/masks.pdf}
 \caption{What each regime reveals. White pixels are visible to the model and black pixels are
 hidden: (A) the whole cell is masked, so only the spectrum is supplied; (B) half the cell is
 visible and one parameter is known; (C) three quarters are visible and all three parameters are
@@ -670,7 +670,7 @@ the spectrum has to play, so retrofit has the lowest error and the weakest gate.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figs/gate_ablation.png}
+\includegraphics[width=0.95\textwidth]{figs/gate_ablation.png}
 \caption{(a) Paired real-versus-deranged gate on the validation split, $512$ samples per seed
 and three seeds; bars are means, dots are the individual seeds, and the dashed line is the
 $0.75$ win rate fixed in advance. (b) Controlled ablations on the canonical battery, one factor
@@ -762,7 +762,7 @@ and the narrow resonances are not, consistent with regression towards the condit
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.82\textwidth]{figs/compare_grid.png}
+\includegraphics[width=0.74\textwidth]{figs/compare_grid.png}
 \caption{Ten held-out test items. Rows: ground truth; the base model in the pure
 inverse, partial and retrofit regimes; the symmetry variant in the same three regimes; and
 the released baseline in the pure inverse regime, the only regime it is defined for. Each
@@ -818,26 +818,23 @@ the measured spectra chose between them did not establish target-specific select
 
 \section{Conclusion}\label{sec5}
 
-We have presented a factorised, goal-conditioned JEPA for metasurface inverse design
-that treats masking of the geometry and of the parameters as independent operations,
-conditions a latent-completion transformer on a frozen spectrum encoder through both
-FiLM and attention tokens, and decodes the full cell. With about $2.9\times$ fewer
-trainable parameters than the released baseline it reaches a test-split MAE of $0.0490$
-and clears the paired win-rate threshold in all three regimes. A symmetry-constrained
-decoder variant that predicts one quadrant and mirrors it is reported alongside: it makes
-every output satisfy the corpus symmetry exactly, at a measured cost of about $7\%$ in MAE.
+We presented a factorised, goal-conditioned JEPA for inverse design of metasurfaces. Geometry
+and physical parameters are stored and masked separately, so neither can leak into the other.
+The target spectrum conditions prediction through sixteen goal tokens at fusion and through a
+global vector applied to every predictor block, and a fixed copy of that modulation sits on the
+target so the objective cannot drop the spectrum. The model is deterministic, has $2.9$ times
+fewer trainable parameters than the released baseline, and reaches $0.0490$ MAE on the held-out
+test split against $0.0803$ for that baseline measured the same way. A symmetry-constrained
+decoder variant is reported alongside, because it makes every output exactly symmetric at a
+measured cost of about $7\%$ in MAE.
 
-Three directions follow from the results. Output fidelity is the most immediate: the
-decoder holds a small fraction of the parameters and the generated boundaries are
-smoother than the recorded designs, which points at the output parameterisation rather
-than the latent as the current bottleneck. Multi-modality is the second: the model is
-deterministic and returns one candidate per target, so it cannot represent several
-admissible designs for the same spectrum, however much the returned shapes resemble a
-compromise between them; a stochastic or multi-hypothesis decoder is the natural remedy. External
-validity is the third: every number here comes from one released corpus and one frozen
-surrogate, and evaluation on independently acquired experimental data, together with
-an independent full-wave solver~\cite{meep,maxim} rather than the surrogate that also
-served as the training signal, would test the representation rather than the scorer.
+Two limitations define the next step. Scalar conditioning is not yet reliable: the paired
+statistics sit near chance, so the paper's claim is about spectral conditioning, not about
+successful use of supplied parameters. And every number comes from one corpus and one frozen
+surrogate, which means the benchmark measures consistency with the model that also supplies the
+training signal. An independent full-wave check~\cite{meep,maxim} on designs outside this corpus is the test that
+would separate the representation from the scorer, and a stochastic decoder is the natural next
+step for the several-valid-answers structure that the current model can only collapse.
 
 \section*{Declarations}
 

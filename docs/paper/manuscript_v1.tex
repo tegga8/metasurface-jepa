@@ -707,14 +707,14 @@ MetaDiT-S~\cite{metadit} (reproduced) & 32.57M & 0.0803 & 48.34 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:gates} reports the paired statistic for the three regimes on the
-validation split, 512 samples per seed. The true goal beats a deranged goal on
+Table~\ref{tab:gates} gives the paired result for the three regimes on the validation split,
+$512$ samples per seed. A true spectrum produces a lower error than a mismatched one for
 $99.67\%$ of pure-inverse samples, $97.72\%$ of partial samples and $93.03\%$ of retrofit
-samples, all above the predeclared $0.75$ paired win-rate threshold, which is an
-acceptance criterion rather than a significance test (seed values: $0.9961/0.9961/0.9980$,
-$0.9805/0.9727/0.9785$ and $0.9375/0.9355/0.9180$). The ordering follows the amount of information
-supplied: the more of the answer that is given, the smaller the residual role of the
-spectrum, and retrofit is the regime with the lowest error and the weakest gate.
+samples. All three clear the $0.75$ win rate we fixed in advance. That number is an acceptance
+criterion, not a significance test. The per-seed values are
+$0.9961/0.9961/0.9980$, $0.9805/0.9727/0.9785$ and $0.9375/0.9355/0.9180$. The ordering follows
+the amount of information given: the more of the design that is supplied, the smaller the part
+the spectrum has to play, so retrofit has the lowest error and the weakest gate.
 
 \begin{table}[h]
 \centering
@@ -763,12 +763,11 @@ MetaDiT-S~\cite{metadit} & A & 1.00 & none & 0.0549 & 0.0961 & 0.986 & 0.739 \\
 \end{tabular}
 \end{table}
 
-The conditioning result is stronger than the 512-sample protocol above. On the hard
-stratum, full occupancy mask with all three parameters unknown, the base model's seed-0
-checkpoint gives a paired win rate of $99.74\%$ over 1{,}536 pooled evaluation samples,
-against the same $0.75$ threshold; the symmetry variant on its seed-0 checkpoint gives
-$99.35\%$. The 1{,}536 are evaluation samples drawn under three evaluation seeds on a
-single trained checkpoint, not additional trained models.
+A larger evaluation gives a similar result. On the hardest case, with the whole cell masked
+and all three parameters unknown, the base model reaches a win rate of $99.74\%$ over $1{,}536$
+pooled evaluation samples, and the symmetry variant reaches $99.35\%$, against the same $0.75$
+threshold. The $1{,}536$ are samples drawn under three evaluation seeds from one trained
+checkpoint. They are not three trained models.
 
 Table~\ref{tab:scenarios} sets the two decoders and the released baseline side by side on
 the same ten held-out samples and the same three regimes. All three models follow the target

@@ -198,50 +198,60 @@ The corpus stores each design in the broadcast form
 \mathbf{x}_1 = G\odot h,\qquad
 \mathbf{x}_2 = l/3,
 \end{equation}
-where $G$ is the binary occupancy map and $\odot$ is the element-wise product. This is a mask,
-not a transform of the channels. Inside the material the first channel holds $r/5$ and the
-second holds $h$. Outside it both are exactly zero. The third channel holds $l/3$ at every
-pixel. The encoding suits the surrogate and harms learning, because $l$ can be read from any
-single pixel, so a masked region can be partly filled in without looking at its neighbours. We
-therefore store each sample as occupancy plus three numbers,
+where $G$ is the binary occupancy map defined above and $\odot$ is the element-wise
+product. The operation is a mask, not a channel-wise transform: at every pixel inside the
+material the first channel holds $r/5$ and the second holds $h$, and at every pixel outside
+it both hold exactly zero, while the third channel carries the same value $l/3$ at every
+pixel of the cell. This is convenient for the surrogate and destructive for learning: $l$ is readable
+from any pixel, and a masked-region objective over the tensor is partly answerable without
+the region's neighbours. We therefore factorise every sample before it reaches the network,
 \begin{equation}
 (G, l, h, r) \;\longleftrightarrow\;
 \big(G\in\{0,1\}^{1\times64\times64},\ (l,h,r)\in\mathbb{R}^3\big),
 \label{eq:fact}
 \end{equation}
-and build the three-channel image only when the surrogate is called.
+and reassemble the broadcast tensor only when the surrogate has to be called.
 
-This separation is what makes the experiments well defined. A spatial mask hides geometry and
-keeps the parameters. A scalar mask hides the parameters and keeps the geometry. The two can
-be combined at any rate. On the broadcast image this is impossible, because a parameter is
-stored as part of the image itself, so hiding pixels also destroys the parameter and the two
-effects cannot be told apart.
+The practical consequence is that the two mask families become orthogonal
+controls. A spatial mask withholds geometry while leaving the parameters intact;
+a scalar mask withholds the parameters while leaving the geometry intact; and the
+two can be combined at arbitrary rates. On the broadcast tensor this separation is
+impossible, because a parameter is encoded as a region of the tensor itself, so
+masking a block of pixels also destroys part of the parameter signal and the two
+effects cannot be attributed. Because
+the transformation is exact in both directions, masking can be applied to the occupancy
+and to the parameters as two independent operations, which is what makes the three
+regimes of Section~\ref{sec4} well defined.
 
 
-The rest of this section uses five abbreviations. LN is layer normalisation, applied per token
-across features. MHSA is multi-head self-attention, which lets tokens exchange information
-through several heads. MLP is the feed-forward block that follows attention. FiLM is
-feature-wise linear modulation, which scales and shifts channels using coefficients computed
+The figures and the rest of this section use the following shorthand. LN is layer
+normalisation, applied per token across feature dimensions. MHSA is multi-head
+self-attention, which lets tokens exchange information through several attention heads in
+parallel. MLP is the feed-forward block applied after attention. FiLM is feature-wise
+linear modulation, which rescales and shifts feature channels with coefficients computed
 from a condition. EMA is an exponential moving average of weights, used for the teacher.
 Residual connections are written as
 \begin{equation}
 \mathbf{x}_{\mathrm{out}} = \mathbf{x} + f(\mathrm{LN}(\mathbf{x})),
 \end{equation}
-and every sub-layer in the model has this form.
+and every sub-layer in the model follows this form.
 
-FiLM appears in two places and they are not the same. In the predictor, each block applies the
-spectrum condition three times, before self-attention, before cross-attention and before the
-MLP. In the occupancy encoder, the scalar condition is applied once per block, after the
-block's residual output.
+Two FiLM placements must not be confused, because they sit at different points in the
+network. In the predictor, every block applies the spectrum condition three times, once
+before each sub-layer, in the order LN, FiLM, self-attention, residual; LN, FiLM,
+cross-attention, residual; LN, FiLM, MLP, residual. In the occupancy encoder, the scalar
+condition is applied once per block, after that block's residual output. The two use the
+same mechanism but different geometry.
 
 \subsection{Encoder}
 
-The encoder has three branches, each with one job. The scalar branch turns the physical
-parameters into a modulation. The occupancy branch turns the cell into spatial tokens. The
-spectrum branch turns the target into a condition. The branches meet only at fusion.
+The encoder is deliberately split into three branches with different jobs: the scalar
+branch turns physical parameters into a modulation, the occupancy branch turns the cell
+into spatial tokens, and the spectrum branch turns the target into a condition. They
+meet only at the fusion stage.
 
 \subsubsection{Scalar branch}
-This branch receives six numbers per sample,
+The branch receives six numbers per sample,
 \begin{equation}
 \mathbf{s} = [\, l,\ k_l,\ h,\ k_h,\ r,\ k_r \,],
 \end{equation}
@@ -263,17 +273,21 @@ applied as
 \mathbf{x} \;\mapsto\; \gamma_b\odot\mathbf{x}+\beta_b .
 \end{equation}
 
-We give each block its own pair rather than sharing one pair, so each block can use the
-parameters differently. We do not claim that early and late blocks specialise, because that was
-not measured. What is measured is that the modulation exists, and Section~\ref{sec4} shows that
-the model does not yet use it reliably. The modulation is applied after the block's residual
-sum, not inside the attention. Only the first block therefore attends to geometry alone. Every
-later block attends to a representation the parameters have already changed. The head starts
-with zero weights and with $\gamma$ biased to one, so the modulation is the identity at step
-zero. The second output is a $192$-dimensional summary token that goes to fusion. It has its
-own read-out term, which gives the branch a gradient path that does not pass through the
-predictor; without it the parameters reach the model only through a deep route that saturates
-easily.
+One pair per block, rather than one pair shared across the depth of the encoder, gives the
+scalar path more capacity than a single shared modulation, so each block can in principle use
+the parameters differently. We do not claim that early and late blocks specialise in this way,
+because that was not measured; what is measured is that the modulation is present, and the
+scalar-dependence result of Section~\ref{sec4} shows that it is not yet used reliably. The modulation is applied
+after the block's residual sum, not inside the attention. Only the first block's attention
+therefore sees geometry alone; every later block attends over a representation the
+parameters have already modulated, so later attention weights do depend on the scalar
+inputs. The parameter path stays separable from the attention weights for inspection. The head is initialised with zero
+weights and with $\gamma$ biased to one, so the modulation is the identity at step zero
+and the network is free to leave it there. The second output is a $192$-dimensional
+summary token that enters the fusion stage; it is trained by its own read-out term,
+which gives the branch a gradient path that does not pass through the predictor, a
+detail that matters because otherwise the parameters reach the model only through a
+deep and easily-saturated route.
 
 \subsubsection{Occupancy branch}
 The occupancy encoder is a vision transformer~\cite{vit} over the cell. A convolution
@@ -290,26 +304,30 @@ positional embedding is added, so the encoder never sees the hidden pixels in an
 replaced before the convolution runs, so no statistic of the hidden pixels, not even their mean
 or their variance, can reach the encoder.
 
-The order matters. The mask token replaces the patch before the positional embedding is
-added, so a hidden position keeps its location and loses its content. Adding the embedding
-first and masking afterwards would leak the patch through the positional offset, the same
-kind of leak the broadcast image has for the lattice constant. One learned vector serves every
-masked position, so the encoder cannot tell how many hidden neighbours a token had.
+The ordering matters: the mask token is substituted before the positional
+embedding is added, so a masked position still carries its location but nothing
+about its content. Adding the embedding first and masking afterwards would leak
+the patch through the position-dependent offset, which is the same class of leak
+that the broadcast tensor introduces for the lattice constant. The mask token is a
+single learned vector shared by all masked positions, so the decoder cannot tell
+how many neighbours a given masked token had.
 
-Six pre-norm blocks follow, each with six heads and an MLP ratio of four. A block applies
-self-attention, a residual sum, an MLP, a second residual sum, then the scalar FiLM transform.
-Layer normalisation has no learned affine parameters, so all modulation enters through FiLM
-and the two conditioning paths stay separable. This encoder never sees the spectrum. The
-spectrum reaches the model downstream, as goal tokens at fusion and as the global condition on
-the predictor.
+Six pre-norm transformer blocks follow, each with six heads and an MLP ratio of four.
+Every block applies self-attention, a residual sum, an MLP, a second residual sum, and
+then the scalar FiLM transform. Layer normalisation is used without learned affine
+parameters so that all modulation enters through FiLM, which keeps the two conditioning
+paths separable. The occupancy encoder is spectrum-agnostic by construction: the spectrum reaches the
+model only downstream, as goal tokens in the fusion stage and as the global condition on
+the predictor, never as an input to this encoder.
 
 \subsubsection{Spectrum branch}
-The spectrum goes through the released MetaDiT encoder~\cite{metadit}, which is frozen. It
-turns the $2\times301$ complex response into $301$ tokens of width $256$. Only the encoder is
-frozen. The read-outs below it, which produce the global condition and the goal tokens, are
-trained. There are two read-outs. The mean token, projected to $384$ dimensions, gives the
-global condition $\mathbf{c}$, a summary of the response the design must produce. Sixteen
-learned queries cross-attend to the frequency tokens and give
+The spectrum is processed by the released MetaDiT spectrum encoder~\cite{metadit},
+which is frozen. It maps the $2\times301$ complex response to $301$ tokens of width
+$256$. Only that encoder is frozen: the read-out layers below, which produce the global
+condition and the goal tokens, are trained. Two read-outs are taken. The mean token, projected to $384$ dimensions, gives
+the global condition $\mathbf{c}$, which summarises the overall electromagnetic
+behaviour the design must achieve. Sixteen learned queries cross-attend to the frequency
+tokens and give
 \begin{equation}
 \mathbf{a} \in \mathbb{R}^{16\times384},
 \end{equation}
@@ -317,19 +335,16 @@ where each query specialises to a
 different aspect of the response, so fine structure survives instead of being averaged
 into a single vector. Both read-outs are projected to width $192$ downstream.
 
-The two read-outs do different jobs. The global vector says what the design should do
-overall, which fixes the family of the response but cannot place a narrow resonance. The
-sixteen queries say which parts of the curve matter, and because they arrive as attention
-tokens the predictor can read one and ignore the rest. A single pooled vector would force
-every frequency to contribute, which averages away the narrow features that separate two
-similar targets. Freezing the encoder is deliberate too: it is a reference model, and letting
-it move would let the objective reshape the representation the surrogate was trained on.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.78\textwidth]{figs/blocks_enc.pdf}
-\caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
-\end{figure}
+The division of labour between the two read-outs is deliberate. The global vector
+answers ``what should this design do overall'', which is enough to set the family
+of the response but not to place a narrow resonance. The sixteen queries answer
+"which parts of the curve matter'', and because they enter as attention tokens the
+predictor can attend to one of them and ignore the rest. A single pooled vector
+forces every frequency to contribute, which averages away exactly the narrow
+features that distinguish two otherwise similar targets. Freezing
+the encoder is deliberate: it is a released reference model, and allowing it to move
+would let the objective reshape the very representation the surrogate was trained
+against.
 
 \subsection{Fusion transformer and the global-conditioned latent completion transformer (GCLCT)}
 
@@ -472,35 +487,64 @@ The total objective is a weighted sum of nine terms,
 +\lambda_{\mathrm{st}}\mathcal{L}_{\mathrm{st}},
 \label{eq:loss}
 \end{equation}
-The weights are $25.0$ for $\mathcal{L}_{\mathrm{inv}}$ and $\mathcal{L}_{\mathrm{var}}$, $1.0$ for $\mathcal{L}_{\mathrm{cov}}$, $\mathcal{L}_{\mathrm{sc}}$, $\mathcal{L}_{\mathrm{occ}}$ and $\mathcal{L}_{\mathrm{sum}}$, $3.32$ for $\mathcal{L}_{\mathrm{ph}}$, and $0.5$ for $\mathcal{L}_{\mathrm{cond}}$ and $\mathcal{L}_{\mathrm{st}}$. The first three act on projected masked latents, $\mathcal{L}_{\mathrm{sc}}$ and $\mathcal{L}_{\mathrm{sum}}$ are direct scalar supervision, and the last four tie the latent to the goal and to the parameters.
+defined in Table~\ref{tab:losses}. The first three act on projected masked latents, the
+next two are direct supervision, and the last four tie the latent to the goal and to
+the parameters.
 
-The physics weight was measured, not chosen. A sweep over five values was non-monotone:
-small weights ($0.03$ and $0.1$) made the pure-inverse error \emph{worse} than training with no
-physics at all, while the best value was still improving at the top of the range. The value we
-use, $3.32$, is therefore a lower bound on the optimum rather than a located maximum.
+\begin{table}[h]
+\centering
+\caption{Loss terms, weights and roles. $\mathcal{M}$ is the set of masked tokens and
+$\mathcal{U}$ the set of unknown parameters.}\label{tab:losses}
+\begin{tabular}{@{}llcl@{}}
+\toprule
+Term & Definition & Weight & Role \\
+\midrule
+$\mathcal{L}_{\mathrm{inv}}$ & MSE of projected prediction vs target on $\mathcal{M}$ & 25.0 & latent \\
+$\mathcal{L}_{\mathrm{var}}$ & VICReg variance hinge, $\gamma=1$ & 25.0 & latent \\
+$\mathcal{L}_{\mathrm{cov}}$ & VICReg off-diagonal covariance & 1.0 & latent \\
+$\mathcal{L}_{\mathrm{sc}}$ & L1 on unknown parameters $\mathcal{U}$ & 1.0 & scalars \\
+$\mathcal{L}_{\mathrm{occ}}$ & BCE on masked pixels & 1.0 & occupancy \\
+$\mathcal{L}_{\mathrm{ph}}$ & smooth-L1 on std-normalised spectra & 3.32 & physics \\
+$\mathcal{L}_{\mathrm{sum}}$ & L1 read-out of known parameters & 1.0 & scalars \\
+$\mathcal{L}_{\mathrm{cond}}$ & $1-\cos$ to the spectrum-conditioned target & 0.5 & latent \\
+$\mathcal{L}_{\mathrm{st}}$ & $1-\cos$ to the target scalar latent & 0.5 & latent \\
+\botrule
+\end{tabular}
+\end{table}
 
-Two conventions matter for reproduction. The physics term divides prediction and target by
-the per-sample standard deviation of the target spectrum, so a weak sample counts in
-proportion, and it never divides below $10^{-3}$, so noise is not amplified. The term is also
-skipped on batches where the goal was dropped, because there the target is the condition that
-was removed. Gradients reach the surrogate input and never its parameters, which are frozen,
-excluded from the optimiser and checked at every step. Between decoder and surrogate the
-occupancy is thresholded at $0.5$ going forward while the backward pass uses the soft field,
-a straight-through estimator. The hard forward is not bookkeeping. The released surrogate
-gives an almost dead gradient on soft occupancy, so the soft path alone produces a physics
-term that looks healthy and trains nothing. This is the default and is enforced whenever the
-physics weight is positive.
+The physics weight is the one coefficient that was measured rather than chosen. A
+sweep over five values showed a non-monotone response: small weights
+($0.03$ and $0.1$) made the pure-inverse error \emph{worse} than training with no
+physics at all, while large weights improved it, and the best swept value was still
+improving at the top of the range. The value used here is therefore a lower bound on
+the optimum rather than a located maximum, and it is reported as such.
 
-Training uses AdamW~\cite{adamw} with a cosine schedule, batch size two and no gradient
-accumulation, $70{,}000$ steps, learning rate $3\times10^{-4}$, weight decay $10^{-4}$, $100$
-warm-up steps and clipping at unit norm, for seeds $0$, $1$ and $2$. At batch two this is about
-one pass over the $139{,}906$ training samples, so one epoch. The checked-in configuration has
-a shorter default; the reported runs used the command-line override to $70{,}000$ steps, and
-the default will not reproduce these numbers. Three schedules apply. The masked fraction ramps
-from an easy to a hard mixture over the first $3{,}000$ steps. The physics weight is zero for
-$2{,}000$ steps and ramps in over $3{,}000$, so the representation forms first. The
-multi-target weights ramp in from step $1{,}000$. The goal is dropped with probability $0.1$,
-so the model learns both conditional and unconditional prediction.
+Two conventions govern reproduction. The physics term normalises prediction and target
+by the per-sample standard deviation of the target spectrum, so a weakly responding
+sample contributes proportionally, and the implementation refuses to normalise below a
+floor of $10^{-3}$ rather than amplify noise. The same term is skipped on batches whose
+goal was dropped for guidance, because there the target would be the condition that was
+removed. Gradients reach the surrogate input but never its parameters: the surrogate is
+frozen, excluded from the optimiser, and asserted to receive no gradient at every step.
+Between the decoder and the surrogate the occupancy is thresholded at $0.5$ in the forward
+pass while the backward pass runs through the soft field, a straight-through estimator. The hard forward is not a detail of bookkeeping: the released surrogate's activations give a nearly dead
+gradient on soft occupancy fields, so the soft-forward path alone yields a physics term
+that looks healthy and trains nothing. This is the default in the training configuration
+and is enforced rather than optional when the physics weight is positive.
+
+Training uses AdamW~\cite{adamw} with a cosine schedule, batch size two with no gradient
+accumulation, $70{,}000$ optimiser steps, learning rate $3\times10^{-4}$, weight decay
+$10^{-4}$, $100$ warm-up steps and clipping at unit norm, for training seeds $0$, $1$ and
+$2$. At batch two and this corpus the run is approximately one pass over the $139{,}906$
+training samples, so it is one epoch rather than many. The checked-in configuration file
+carries a shorter default; the reported runs used the command-line override to $70{,}000$
+steps, and reproducing from the default without that override will not reproduce these
+numbers. Three curricula are applied. The masked
+fraction is sampled per sample and its distribution is ramped from an easy to a hard
+mixture over the first 3{,}000 steps. The physics weight is held at zero for 2{,}000
+steps and ramped in over 3{,}000, so the representation forms before the surrogate
+acts. The multi-target weights ramp in from step 1{,}000. The goal is dropped with
+probability $0.1$ so the model learns both conditional and unconditional predictions.
 
 \subsection{Decoder: base model and a symmetry-constrained variant}
 

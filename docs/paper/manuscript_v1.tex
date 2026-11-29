@@ -607,6 +607,16 @@ must win on at least three quarters of the samples. A deranged goal is a stronge
 a missing one, because it keeps the statistics of the condition and removes only its
 correspondence.
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/masks.pdf}
+\caption{What each regime reveals. White pixels are visible to the model and black pixels are
+hidden: (A) the whole cell is masked, so only the target spectrum is supplied; (B) half the cell
+is visible and one parameter is known; (C) three quarters are visible and all three parameters
+are known. One mask is used for every sample in a regime, and the visible region is retained in
+the decoded output.}\label{fig:masks}
+\end{figure}
+
 \subsection{Results}
 
 On the full held-out test split ($n=17{,}489$) and three training seeds the base model

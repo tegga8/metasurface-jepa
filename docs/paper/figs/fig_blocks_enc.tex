@@ -1,21 +1,17 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \usepackage{amsmath,amssymb}
-\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,decorations.pathreplacing}
-
-% pseudo-3D: two offset faces behind a node, one light direction for all blocks
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds}
 \newcommand{\pseudo}[1]{%
   \begin{scope}[on background layer]
-    \fill[black!20] ($(#1.south east)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+    \fill[black!18] ($(#1.south east)+(0.14,0.10)$) -- ($(#1.north east)+(0.14,0.10)$)
       -- (#1.north east) -- (#1.south east) -- cycle;
-    \fill[black!10] ($(#1.north west)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+    \fill[black!08] ($(#1.north west)+(0.14,0.10)$) -- ($(#1.north east)+(0.14,0.10)$)
       -- (#1.north east) -- (#1.north west) -- cycle;
-    \draw[line width=0.35pt, black!55] ($(#1.north west)+(0.16,0.11)$)
-      -- ($(#1.north east)+(0.16,0.11)$) -- ($(#1.south east)+(0.16,0.11)$);
-    \draw[line width=0.35pt, black!55] (#1.north east) -- ($(#1.north east)+(0.16,0.11)$);
-    \draw[line width=0.35pt, black!55] (#1.south east) -- ($(#1.south east)+(0.16,0.11)$);
+    \draw[line width=0.3pt, black!50] ($(#1.north west)+(0.14,0.10)$)
+      -- ($(#1.north east)+(0.14,0.10)$) -- ($(#1.south east)+(0.14,0.10)$);
   \end{scope}%
 }
-
+\begin{document}
 \begin{tikzpicture}[
   >={Stealth[length=1.8mm]},
   box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize,
@@ -29,10 +25,7 @@
   byp/.style={->, line width=0.45pt, black!60},
   bus/.style={line width=0.5pt, black!85},
   lab/.style={font=\scriptsize, inner sep=1pt},
-  hdr/.style={font=\small\bfseries, black!80},
 ]
-
-\begin{document}
 
 \node[box, inner sep=1pt] (img) at (0,0) {\includegraphics[width=6mm]{occ_sample.png}};
 \node[lab, below=0pt of img] {$64\times64$};
@@ -51,10 +44,6 @@
 \draw[decorate, decoration={brace, amplitude=3pt}, black!55]
   ([yshift=4mm]sa.north west) -- ([yshift=4mm]sa.north -| fi.east)
   node[midway, above=3pt, lab] {$\times\,6$};
-
-\foreach \n in {img,cv,tk,sa,ml,fi,zx} {
-  \pseudo{\n}
-}
-
+\foreach \n in {img,cv,tk,sa,ml,fi,zx} { \pseudo{\n} }
 \end{tikzpicture}
 \end{document}

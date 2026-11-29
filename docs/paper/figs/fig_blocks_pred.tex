@@ -1,21 +1,17 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=3pt]{standalone}
 \usepackage{amsmath,amssymb}
-\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,decorations.pathreplacing}
-
-% pseudo-3D: two offset faces behind a node, one light direction for all blocks
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds}
 \newcommand{\pseudo}[1]{%
   \begin{scope}[on background layer]
-    \fill[black!20] ($(#1.south east)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+    \fill[black!18] ($(#1.south east)+(0.14,0.10)$) -- ($(#1.north east)+(0.14,0.10)$)
       -- (#1.north east) -- (#1.south east) -- cycle;
-    \fill[black!10] ($(#1.north west)+(0.16,0.11)$) -- ($(#1.north east)+(0.16,0.11)$)
+    \fill[black!08] ($(#1.north west)+(0.14,0.10)$) -- ($(#1.north east)+(0.14,0.10)$)
       -- (#1.north east) -- (#1.north west) -- cycle;
-    \draw[line width=0.35pt, black!55] ($(#1.north west)+(0.16,0.11)$)
-      -- ($(#1.north east)+(0.16,0.11)$) -- ($(#1.south east)+(0.16,0.11)$);
-    \draw[line width=0.35pt, black!55] (#1.north east) -- ($(#1.north east)+(0.16,0.11)$);
-    \draw[line width=0.35pt, black!55] (#1.south east) -- ($(#1.south east)+(0.16,0.11)$);
+    \draw[line width=0.3pt, black!50] ($(#1.north west)+(0.14,0.10)$)
+      -- ($(#1.north east)+(0.14,0.10)$) -- ($(#1.south east)+(0.14,0.10)$);
   \end{scope}%
 }
-
+\begin{document}
 \begin{tikzpicture}[
   >={Stealth[length=1.8mm]},
   box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize,
@@ -29,10 +25,7 @@
   byp/.style={->, line width=0.45pt, black!60},
   bus/.style={line width=0.5pt, black!85},
   lab/.style={font=\scriptsize, inner sep=1pt},
-  hdr/.style={font=\small\bfseries, black!80},
 ]
-
-\begin{document}
 
 \node[box] (qq) at (0,0) {257\\queries};
 \node[film, right=3.4mm of qq] (c1) {LN\\FiLM$(\mathbf{c})$};
@@ -44,21 +37,18 @@
 \node[film, right=2.8mm of r2] (c3) {LN\\FiLM$(\mathbf{c})$};
 \node[op, right=3.2mm of c3] (cml) {MLP};
 \node[sum, right=2.8mm of cml] (r3) {$+$};
-\node[outb, right=3.2mm of r3, align=center] (zo) {$\hat{\mathbf{z}}$ $\mathbb{R}^{256\times192}$\\[1pt]$\hat{\mathbf{s}}_\Sigma$ $\mathbb{R}^{1\times192}$};
+\node[outb, right=3.2mm of r3, align=center] (zo) {$\hat{\mathbf{z}}$ $\mathbb{R}^{256\times192}$\\[1pt]
+  $\hat{\mathbf{s}}_\Sigma$ $\mathbb{R}^{1\times192}$};
 \foreach \a/\b in {qq/c1, c1/csa, csa/r1, r1/c2, c2/cca, cca/r2, r2/c3, c3/cml, cml/r3, r3/zo}
   \draw[ar] (\a) -- (\b);
 \draw[byp] (qq.south) -- ++(0,-2.4mm) -| (r1.south);
 \draw[byp] (r1.south) -- ++(0,-4.6mm) -| (r2.south);
 \draw[byp] (r2.south) -- ++(0,-6.8mm) -| (r3.south);
-\node[lab, below=11mm of cca] {kv $=$ fused tokens ($273$)};
-\draw[byp] ([yshift=-9mm]cca.south) -- (cca.south);
+\node[lab, below=10mm of cca] {kv $=$ fused tokens ($273$)};
+\draw[byp] ([yshift=-8mm]cca.south) -- (cca.south);
 \draw[decorate, decoration={brace, amplitude=3pt}, black!55]
   ([yshift=4mm]c1.north west) -- ([yshift=4mm]c1.north -| r3.east)
   node[midway, above=3pt, lab] {$\times\,8$};
-
-\foreach \n in {qq,c1,csa,c2,cca,c3,cml,zo} {
-  \pseudo{\n}
-}
-
+\foreach \n in {qq,c1,csa,c2,cca,c3,cml,zo} { \pseudo{\n} }
 \end{tikzpicture}
 \end{document}

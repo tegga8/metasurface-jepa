@@ -378,7 +378,7 @@ against.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.70\textwidth]{figs/blocks_enc.pdf}
+\includegraphics[width=\textwidth]{figs/blocks_enc.pdf}
 \caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
 \end{figure}
 
@@ -457,13 +457,13 @@ of the corpus, which are $(2.750,\ 0.828,\ 4.489)$.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.70\textwidth]{figs/blocks_fuse.pdf}
+\includegraphics[width=\textwidth]{figs/blocks_fuse.pdf}
 \caption{Fusion. The $256$ occupancy tokens, $16$ goal tokens and one scalar-summary token share one token bus, are concatenated into $273$ tokens of width $192$, and pass through two transformer blocks, so the goal tokens read the geometry before any prediction is attempted.}\label{fig:blocks_fuse}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.70\textwidth]{figs/blocks_pred.pdf}
+\includegraphics[width=\textwidth]{figs/blocks_pred.pdf}
 \caption{One GCLCT block from the eight-block stack. An affine-free layer norm and a FiLM modulation from the global spectrum vector precede each sub-layer, with a residual sum after every sub-layer; the middle sub-layer is the cross-attention over the $273$ fused tokens. The $257$ queries split into $256$ spatial outputs $\hat{\mathbf z}\in\mathbb{R}^{256\times192}$ and one scalar output $\hat{\mathbf s}_\Sigma\in\mathbb{R}^{1\times192}$.}\label{fig:blocks_pred}
 \end{figure}
 
@@ -692,6 +692,16 @@ batch's goals, and report the fraction of samples on which the true goal wins. T
 threshold is $0.75$, i.e.\ the true goal must beat the deranged goal on at least three
 more often than not. A deranged goal is a stronger control than an absent one, because
 it preserves the statistics of the condition while destroying its correspondence.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\textwidth]{figs/masks.pdf}
+\caption{What each regime reveals. White pixels are visible to the model and black pixels are
+hidden: (A) the whole cell is masked, so only the spectrum is supplied; (B) half the cell is
+visible and one parameter is known; (C) three quarters are visible and all three parameters are
+known. One mask is used for every sample in a regime, and the visible region is retained in the
+decoded output.}\label{fig:masks}
+\end{figure}
 
 \subsection{Results}
 

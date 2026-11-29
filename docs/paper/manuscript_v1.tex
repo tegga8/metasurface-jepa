@@ -79,103 +79,86 @@ retrofit.
 
 \section{Introduction}\label{sec1}
 
-A metasurface is a planar array of sub-wavelength scatterers whose optical response is
-set by geometry. Designing one means choosing a unit-cell shape and a few physical
-parameters so that the transmitted spectrum matches a target. Two properties make this
-difficult. The forward map is expensive: one full-wave simulation at fabrication-grade
-resolution costs minutes to hours, so a solver cannot sit inside an optimisation loop
-that evaluates thousands of candidates. And the inverse map is one-to-many: distinct
-geometries produce nearly identical spectra, so a point estimate is a choice among
-admissible answers rather than a recovery.
+A metasurface is a flat optical element: a plane patterned with sub-wavelength scatterers,
+each shaped so that light passing through it leaves with a chosen phase and amplitude. Change
+the shapes and the element changes colour, focus or polarisation. Design is therefore a
+question about shape, and the question is harder than it looks for two reasons. The first is
+cost. Checking one candidate means solving Maxwell's equations through the structure, which
+takes minutes to hours at fabrication-grade resolution, so a solver cannot sit inside a loop
+that tries thousands of candidates. The second is ambiguity. Several different cells can
+produce nearly the same spectrum, so a target does not name one answer; it names a family.
 
-The standard remedy is to amortise the solver into a learned model and invert that.
-Existing routes regress the geometry directly, generate it from a conditional
-distribution, or retrieve it from a library~\cite{empowering,roadmap,revisit}. All three
-share a weakness that is easy to miss: a network trained only to minimise an output
-loss may satisfy that loss without using the conditioning signal, because the training
-data alone supply enough structure to fit the marginal.
+The standard remedy is to pay the solver bill once. A model is trained on a corpus of
+simulated designs and then answers new targets in a single pass, and the field has explored
+three ways of doing this: regress the shape directly~\cite{tandem,structuralcolor}, sample it
+from a conditional distribution~\cite{genmodel}, or retrieve it from a library. Each has a
+weakness that is easy to overlook. A point estimate has to pick one member of the family and
+tends to return their average. A distribution needs a sampler and a noise schedule, and its
+conditioning can be underused, because the training objective can be satisfied by the marginal
+of the data alone. Retrieval is exact inside the library and stops at its edge. Surveys reach
+the same conclusion from the applied side: what limits a photonic model is the representation
+it learns rather than its capacity, and a network never forced to use its conditioning will
+ignore it~\cite{empowering,ailarge,deepmetasurfaces,largescale}.
 
-This paper treats inverse design as representation learning. The idea we borrow is the
-joint-embedding predictive architecture (JEPA)~\cite{ijepa}. Instead of training a network to
-output the answer directly, one trains it to predict the internal representation of the part
-of the input it cannot see, using a slowly updated copy of itself as the teacher. The
-attraction for a design problem is that the model is rewarded for understanding what is
-missing, not for copying what is present, and the teacher gives it a target even where
-several answers are admissible. Concretely, a student predicts the latent representation of
-a masked region from the visible context while an exponential-moving-average teacher
-supplies the target. Applied here, the
-occupancy encoder sees a partially masked occupancy map together with scalar FiLM
-conditioning, and never the spectrum, so the geometry representation is built without any
-spectral information; the spectrum then conditions
-latent completion through two pathways, sixteen goal tokens entering the fusion stage
-and a global physics vector modulating every predictor block. The teacher sees the
-complete geometry and is additionally modulated by the true spectrum, so matching it
-requires the goal to have entered the prediction.
+This paper takes the second observation seriously and treats design as representation
+learning. The idea we borrow is the joint-embedding predictive architecture (JEPA)~\cite{ijepa}.
+Instead of asking a network to output the answer, one asks it to predict the internal
+representation of a part of its input that it cannot see, and supplies that target with a
+slowly updated copy of itself. For a design problem this is a good fit for three reasons: the
+model is rewarded for inferring what is missing rather than for copying what is present, the
+loss is computed in representation space so nuisance detail is not reconstructed, and a
+learned target lets the model keep several admissible answers instead of collapsing them into
+one. Masked autoencoding is the nearest relative but reconstructs pixels~\cite{mae}, which here
+would reward copying whatever structure is already visible. Every method of this family risks
+collapse, which is prevented by constraining the embedding statistics; VICReg combines an
+invariance term with a variance hinge and a covariance penalty~\cite{vicreg}, and conditioning
+is usually injected as feature-wise linear modulation~\cite{film}. We use all three, with
+separate jobs: FiLM carries a global condition at every block, tokens carry fine detail through
+attention, and a fixed modulation on the target keeps the condition from being optimised away.
 
-Our model differs from a textbook JEPA in three ways. The lattice constant $l$ and the thickness $h$ are in micrometres and the refractive index
-$r$ is dimensionless; the spectrum is sampled at $301$ frequencies with real and imaginary
-parts, and every statistic in this paper is computed on that released sampling. The design
-is factorised into an
-occupancy map, three flagged parameters and the spectrum, with the three-channel
-broadcast tensor assembled only at the surrogate boundary, so spatial and parameter
-masking stay independent. The spectrum enters through the frozen MetaDiT spectrum encoder~\cite{metadit}, which
-drives both a global FiLM path~\cite{film} and sixteen attention tokens, and the FiLM that acts on
-the target is frozen so the conditioning cannot be optimised away. Finally, the base decoder predicts every cell of the $64\times64$ grid, and a second,
-symmetry-constrained variant predicts one quadrant and mirrors it, which is exact for this
-corpus; both are reported, because the constraint buys guaranteed symmetry at a measurable
-cost in error rather than for free.
+Applied to this data, that plan forced three decisions. First, the design had to be split
+before it could be hidden. The released corpus stores each sample as a three-channel image in
+which the lattice constant is written into every pixel, so hiding a patch of such an image
+leaks the constant through the pixels that remain; we therefore store occupancy and the three
+physical parameters separately, each with known or unknown flags, and assemble the image only
+where the surrogate needs it. Second, the spectrum had to steer the prediction in more than one
+place. It enters through a frozen released encoder and acts twice: as sixteen goal tokens that
+reach a fusion stage, and as a global vector applied as per-block modulation in the predictor.
+Third, the target had to be protected. A second, fixed copy of that modulation sits on the
+teacher, so the target cannot quietly become spectrum-free in order to make the loss easy.
+Conditioning of this kind is not new in isolation; what is unusual is making the three
+mechanisms address each other, which is what the evaluation of Section~\ref{sec4} is built to
+test.
 
-Inverse design asks for an input that produces a prescribed output when the forward map is
-known but expensive and the inverse map is not unique. Learned approaches amortise the solver
-into a model evaluated once per query, and differ in what that model outputs: a point
-estimate of the design~\cite{tandem,structuralcolor}, a distribution over
-designs~\cite{genmodel}, or a ranking over a fixed library. Point estimates inherit the
-ambiguity of the inverse map; distributions need sampling and can underuse their conditioning,
-because the training objective is satisfied by the data marginal alone; retrieval is exact
-inside the library and cannot leave it. Surveys reach the same conclusion from the applied
-side: accuracy is limited by the representation a model learns rather than by its capacity,
-and a network never forced to use its conditioning will ignore
-it~\cite{empowering,ailarge,deepmetasurfaces,largescale}.
+Learned representations exist for this domain already. MOCLIP trains a shared
+structural-spectral latent with a contrastive objective on a large experimental corpus~\cite{moclip}.
+The difference from this work is the training signal rather than the modality: MOCLIP aligns a
+geometry with its spectrum, whereas we predict the latent of a hidden region from what is
+visible, so partial observation, an incomplete cell with a partly known parameter vector, is
+the object of study rather than a by-product. The corpus, the split and the forward surrogate
+come from MetaDiT~\cite{metadit}, the closest prior work, which casts design as conditional
+generation with a diffusion transformer~\cite{dit,ddpm} over the broadcast image described
+above and reports $0.0801$ MAE and $48.25$ accumulated error on the released test split. Recent
+work also places the solver inside the generator, as a physics loss or a repair stage, and
+reports on its own protocol~\cite{mxdiffusion,metasr}, so we do not rank against it; large-scale
+pipelines in the same spirit~\cite{largescale,vr,roadmap,revisit} are where the cost of
+evaluating candidates, not the network, is the bottleneck. We keep MetaDiT's data, split and
+surrogate so that numbers are comparable, and change three things: the design is factorised
+into occupancy and explicit parameters; the generator is a deterministic JEPA rather than a
+diffusion process; and the spectral conditioning is held by a fixed target-side modulation. The
+first addresses the broadcast leak, the second replaces hundreds of sampling steps with one
+forward pass, and the third addresses the failure the surveys warn about, a condition present
+in the input but absent from the objective.
 
-Masked autoencoding is the nearest relative of the idea we adopt, but it reconstructs
-pixels~\cite{mae}, which in a design problem rewards copying whatever is already visible. All
-joint-embedding methods risk collapse, which is prevented by constraining the embedding
-statistics; VICReg combines an invariance term with a variance hinge and a covariance
-penalty~\cite{vicreg}. Conditioning is usually implemented as feature-wise linear
-modulation~\cite{film}. We use all three, with distinct jobs: FiLM carries the global
-condition at every block, goal tokens carry fine structure through attention, and a fixed
-modulation on the target keeps the condition from being optimised away.
-
-Learned representations already exist for this domain. MOCLIP trains a shared
-structural-spectral latent space with a contrastive objective on a large experimentally
-acquired corpus~\cite{moclip}. The difference from the present work is the training signal,
-not the modality: MOCLIP aligns a geometry with its spectrum, whereas we predict the latent of
-a masked region from the visible remainder, so partial observation, where an incomplete cell
-and a partly known parameter vector are given, is the object of study rather than a
-by-product.
-
-Metasurfaces are the setting: a planar array of sub-wavelength scatterers whose response is
-set by geometry, so the design is an image and the forward map is an electromagnetic solve,
-accurate but far too slow to sit inside a training loop, which is why a frozen surrogate is
-standard, and large-scale pipelines have made the network cheap relative to evaluating candidates~\cite{largescale,vr,roadmap,revisit}. Recent work puts the solver inside the generator, as a physics loss or as a repair
-stage, and evaluates on its own protocol~\cite{mxdiffusion,metasr}, so we do not rank against
-it. The circularity of scoring a model with the surrogate it was optimised through is handled
-by reporting an independent metric alongside, as we do.
-
-MetaDiT is the closest prior work and the source of our data, split and
-surrogate~\cite{metadit}. It casts inverse design as conditional generation with a denoising diffusion
-transformer~\cite{dit,ddpm} over a three-channel broadcast tensor
-$(G\odot r/5,\ G\odot h,\ l/3)$, in which the first two channels hold the parameter on
-material and are exactly zero elsewhere while the third is constant over the cell. It reports
-$0.0801$ MAE and $48.25$ accumulated error, and its generator produces a $32\times32$ quadrant
-that is thresholded and mirrored, so its output is symmetric by construction. We keep data,
-split and surrogate unchanged and change three things: the design is factorised into
-occupancy and explicit parameters instead of a broadcast tensor; the generator is a
-deterministic JEPA rather than a diffusion process; and the spectral conditioning is held by a
-fixed target-side modulation. The first addresses a weakness of the broadcast form, in which
-$l/3$ is constant over the cell so the lattice constant is readable from any pixel; the second
-and third address the observation above, that a side condition with no term penalising its
-neglect is easy to ignore, which the evaluation of Section~\ref{sec4} is built to detect.
+The result is a deterministic, goal-conditioned model with $11.4$M trainable parameters, about
+$2.9\times$ fewer than the released baseline, which reaches $0.0490\pm0.0013$ MAE on the
+held-out test split against $0.0803$ for MetaDiT-S scored under the same protocol. It passes a
+paired real-versus-deranged-goal test on $99.7\%$ of pure-inverse samples, $97.7\%$ with partial
+geometry and $93.0\%$ in retrofit, and because the corpus is exactly mirror symmetric we also
+train a constrained decoder variant that predicts one quadrant and mirrors it, reporting the
+measured trade-off rather than a free gain. The contributions are the factorised
+masking scheme, the two-path spectral conditioning with its protected target, and a measurement
+protocol that separates whether the goal is used from whether the design looks plausible.
 
 \section{Our Model}\label{sec3}
 

@@ -166,25 +166,8 @@ the latent terms. Solid arrows are trained, dashed arrows carry no gradient.}\la
 
 
 
-Figure~\ref{fig:arch} gives the full data flow, and Figures~\ref{fig:blocks_enc} to~\ref{fig:blocks_pred} opens the
+Figure~\ref{fig:pipeline} gives the full data flow, and Figures~\ref{fig:blocks_enc} to~\ref{fig:blocks_pred} opens the
 three stages that are otherwise drawn as single boxes.
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.94\textwidth]{figs/architecture.pdf}
-\caption{Architecture. The student band (solid arrows) is the inference path. The teacher
-band (dashed) mirrors it: an exponential-moving-average copy of the occupancy encoder,
-modulated by a frozen FiLM driven by $\mathbf{c}$, produces the spectrum-conditioned target,
-and an EMA copy of the scalar branch produces the target FiLM and the scalar latent. The
-teacher never receives gradients. The student input panel is a real held-out sample with the masked tokens drawn in
-grey and the visible material in white, so what the encoder hides is visible in the
-figure itself; the teacher receives the complete pattern. The occupancy decoder is drawn with
-its stages: a $192\!\to\!96$ FiLM block taking $16\times16$ tokens to $32\times32$, two
-resolution-preserving FiLM blocks, and a $3\times3$ head returning the full $64\times64$ cell. The
-symmetry-constrained variant replaces the last stages with a $32\times32$ quadrant and a
-parameter-free mirror; it is reported as a variant in Section~\ref{sec4}.}
-\label{fig:arch}
-\end{figure}
 
 \subsection{Dataset and semantic factorisation}
 
@@ -366,13 +349,12 @@ summary tokens carry none, because neither has a location. Fusion is also shallo
 It is not where the reasoning happens, and a deeper stack would take capacity from the
 predictor and add attention cost over the longest sequence in the model.
 
-The goal is split into two pathways because one mechanism cannot do both jobs. A pooled
-vector states the response overall. That suits per-block modulation but cannot say which part
-of the curve matters. A set of tokens can say that through attention, but attention only acts
-where the queries look. With both, the spectrum shapes every block and is also available as
-detail. The two paths also fail differently. The global path can be ignored if its modulation
-learns the identity, and the token path can be ignored if attention looks elsewhere. Ignoring
-one leaves the other visible.
+Two pathways are needed because one mechanism cannot do both jobs. A pooled vector states the
+response overall, which suits per-block modulation but cannot say which part of the curve
+matters. Tokens can say that through attention, but attention acts only where the queries look.
+With both, the spectrum shapes every block and is also available as detail, and the two paths
+fail differently: the global path can be ignored if its modulation learns the identity, the
+token path if attention looks elsewhere.
 
 Prediction runs in a Goal-Conditioned Latent Completion Transformer (GCLCT) of depth eight.
 It takes $257$ queries, one per cell token plus one scalar query, and attends to the $273$
@@ -492,12 +474,10 @@ The total objective is a weighted sum of nine terms,
 \end{equation}
 The weights are $25.0$ for $\mathcal{L}_{\mathrm{inv}}$ and $\mathcal{L}_{\mathrm{var}}$, $1.0$ for $\mathcal{L}_{\mathrm{cov}}$, $\mathcal{L}_{\mathrm{sc}}$, $\mathcal{L}_{\mathrm{occ}}$ and $\mathcal{L}_{\mathrm{sum}}$, $3.32$ for $\mathcal{L}_{\mathrm{ph}}$, and $0.5$ for $\mathcal{L}_{\mathrm{cond}}$ and $\mathcal{L}_{\mathrm{st}}$. The first three act on projected masked latents, $\mathcal{L}_{\mathrm{sc}}$ and $\mathcal{L}_{\mathrm{sum}}$ are direct scalar supervision, and the last four tie the latent to the goal and to the parameters.
 
-The physics weight is the one coefficient that was measured rather than chosen. A
-sweep over five values showed a non-monotone response: small weights
-($0.03$ and $0.1$) made the pure-inverse error \emph{worse} than training with no
-physics at all, while large weights improved it, and the best swept value was still
-improving at the top of the range. The value used here is therefore a lower bound on
-the optimum rather than a located maximum, and it is reported as such.
+The physics weight was measured, not chosen. A sweep over five values was non-monotone:
+small weights ($0.03$ and $0.1$) made the pure-inverse error \emph{worse} than training with no
+physics at all, while the best value was still improving at the top of the range. The value we
+use, $3.32$, is therefore a lower bound on the optimum rather than a located maximum.
 
 Two conventions matter for reproduction. The physics term divides prediction and target by
 the per-sample standard deviation of the target spectrum, so a weak sample counts in
@@ -537,13 +517,13 @@ up-down reflection and their composition, a $180^{\circ}$ rotation. A decoder th
 $64\times64$ pixels spends three quarters of its output freedom on directions the data never
 use.
 
-The base decoder, which every headline result in this paper uses, upsamples the
-$16\times16$ token grid to $32\times32$ with a FiLM block, applies two resolution-preserving
-FiLM blocks, and ends in a $3\times3$ head that returns all $64\times64$ cells. It carries no
-assumption about the geometry and can represent an asymmetric cell.
+The base decoder, used for every headline result, upsamples the token grid to $32\times32$
+with a FiLM block, applies two more, and ends in a $3\times3$ head that returns all
+$64\times64$ cells. It assumes nothing about the geometry and can represent an asymmetric
+cell.
 
-We also train a variant that makes the symmetry structural rather than learned. This
-variant predicts one $32\times32$ quadrant $Q$ and assembles the cell by reflection,
+A variant makes the symmetry structural. It predicts one $32\times32$ quadrant $Q$ and
+assembles the cell by reflection,
 \begin{equation}
 \hat{G} \;=\;
 \begin{pmatrix}
@@ -553,11 +533,9 @@ Q & \mathrm{fliplr}(Q)\\[2pt]
 \in\{0,1\}^{64\times64},
 \label{eq:quad}
 \end{equation}
-so Eq.~\eqref{eq:sym} holds for every output and every input. The quadrant comes from a
-$192\!\to\!96$ FiLM block at $16\!\to\!32$ resolution, two resolution-preserving FiLM
-blocks and a $3\times3$ head; the mirroring has no parameters and costs nothing at
-inference. The variant therefore holds one quarter of the decoder's output degrees of
-freedom, and its parameter count is $11.57$M against the base model's $11.40$M.
+so Eq.~\eqref{eq:sym} holds for every output. The quadrant comes from the same blocks as the
+base decoder, and the mirroring has no parameters, so the variant holds a quarter of the
+output freedom and costs $11.57$M against $11.40$M.
 
 The constraint also limits the model. Symmetry is a property of the function class, so an
 asymmetric design cannot be represented at all. On a corpus with asymmetric cells the variant
@@ -606,16 +584,6 @@ fraction of samples where the true goal wins. The threshold is $0.75$, that is, 
 must win on at least three quarters of the samples. A deranged goal is a stronger control than
 a missing one, because it keeps the statistics of the condition and removes only its
 correspondence.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.40\textwidth]{figs/masks.pdf}
-\caption{What each regime reveals. White pixels are visible to the model and black pixels are
-hidden: (A) the whole cell is masked, so only the spectrum is supplied; (B) half the cell is
-visible and one parameter is known; (C) three quarters are visible and all three parameters are
-known. One mask is used for every sample in a regime, and the visible region is retained in the
-decoded output.}\label{fig:masks}
-\end{figure}
 
 \subsection{Results}
 
@@ -686,15 +654,13 @@ the base model, all far below the $0.75$ threshold.
 
 \subsection{Qualitative comparison}
 
-Figure~\ref{fig:designs} shows ten held-out test spectra decoded under all three regimes
-together with the released baseline's output for the pure inverse regime. Both models generate a $32\times32$ quadrant in the figure: the released MetaDiT
-generator and our symmetry variant share that construction, so no resolution advantage is
-claimed here. The differences visible in the figure are of boundary detail and of how
-strongly the target spectrum is followed, not of output grid. In retrofit the visible pixels
-dominate and the difference narrows, as expected. Two failure modes are visible: where the target admits several designs the model returns one
-smooth compromise rather than a sharp alternative, and fine notches are rounded off.
-Figure~\ref{fig:spectra} shows the spectral counterpart, where the broad shape is reproduced
-and the narrow resonances are not, consistent with regression towards the conditional mean.
+Figure~\ref{fig:designs} shows the ten items decoded in all three regimes, with the released
+baseline in the pure inverse regime. Both work on a $32\times32$ quadrant, so we claim no
+resolution advantage; what differs is boundary detail and how closely the target is followed.
+Two failure modes are visible. Where the target admits several designs the model returns one
+smooth compromise, and fine notches are rounded off. Figure~\ref{fig:spectra} shows the same in
+the spectra: the broad shape is reproduced and the narrow resonances are not, which is what
+regression towards the conditional mean predicts.
 
 \begin{figure}[H]
 \centering
@@ -764,13 +730,12 @@ test split against $0.0803$ for that baseline measured the same way. A symmetry-
 decoder variant is reported alongside, because it makes every output exactly symmetric at a
 measured cost of about $7\%$ in MAE.
 
-Two limitations define the next step. Scalar conditioning is not yet reliable: the paired
-statistics sit near chance, so the paper's claim is about spectral conditioning, not about
-successful use of supplied parameters. And every number comes from one corpus and one frozen
-surrogate, which means the benchmark measures consistency with the model that also supplies the
-training signal. An independent full-wave check~\cite{meep,maxim} on designs outside this corpus is the test that
-would separate the representation from the scorer, and a stochastic decoder is the natural next
-step for the several-valid-answers structure that the current model can only collapse.
+Two limitations define the next step. Scalar conditioning is not reliable: the paired
+statistics sit near chance, so the claim here is about spectral conditioning, not about using
+supplied parameters. And every number comes from one corpus and one frozen surrogate, so the
+benchmark measures consistency with the model that also supplies the training signal. An
+independent full-wave check~\cite{meep,maxim} on designs outside this corpus would separate the
+representation from the scorer.
 
 \section*{Declarations}
 
@@ -786,24 +751,20 @@ step for the several-valid-answers structure that the current model can only col
 \noindent\textbf{Consent for Publication.} Not applicable.
 
 \vspace{0.3em}
-\noindent\textbf{Materials Availability.} The model implementation, the training and
-evaluation scripts, the configuration of every reported run and the trained checkpoints of the
-three base-model seeds are archived with the code below. The released corpus and the frozen
-surrogate are third-party artifacts and are not redistributed; both are obtained from the
-MetaDiT release~\cite{metadit}, whose underlying dataset is described by An~\emph{et
-al.}~\cite{an2020}.
+\noindent\textbf{Materials Availability.} The implementation, the training and evaluation
+scripts, and the configuration of every reported run are archived with the code. The corpus and
+the frozen surrogate are third-party artifacts and are not redistributed; both come from the
+MetaDiT release~\cite{metadit}, whose dataset is described by An~\emph{et al.}~\cite{an2020}.
 
 \vspace{0.3em}
 \noindent\textbf{Author Contributions.} All authors contributed to the conception and design of the study and also, all authors reviewed and approved the final manuscript.
 
 \vspace{0.3em}
-\noindent\textbf{Data and Code Availability.} The source code, the configurations and the
-evaluation scripts supporting the findings of this study are maintained at
-\url{https://github.com/tegga8/metasurface-jepa}, branch \texttt{work-192d}. The exact state
-used for the experiments reported here is the commit that accompanies this manuscript; the
-repository records the commit hash of each training run alongside its results ledger.
+\noindent\textbf{Data and Code Availability.} The code, configurations and evaluation scripts
+are at \url{https://github.com/tegga8/metasurface-jepa}, branch \texttt{work-192d}. The
+repository records the commit hash of each run beside its results ledger.
 
-\begingroup\small
+\begingroup\footnotesize\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
 \begin{thebibliography}{99}\bibitem{metadit} H.~Li \emph{et al.}, ``MetaDiT: enabling fine-grained constraints in
 high-degree-of-freedom metasurface inverse design,'' in \emph{Proc. AAAI Conf. Artif.
 Intell.}, vol.~40, no.~1, 2026. \href{https://doi.org/10.1609/aaai.v40i1.37025}{doi:10.1609/aaai.v40i1.37025}.

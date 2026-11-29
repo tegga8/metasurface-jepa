@@ -1,0 +1,69 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,decorations.pathreplacing}
+\begin{document}
+\begin{tikzpicture}[
+  >={Stealth[length=1.6mm]},
+  st/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize, fill=blue!8,
+             inner sep=2.4pt, minimum height=7mm, line width=0.45pt, text width=17mm},
+  fr/.style={st, fill=green!10},
+  th/.style={st, fill=orange!12},
+  lo/.style={st, fill=yellow!12},
+  ar/.style={->, line width=0.5pt, black!85},
+  tr/.style={->, dashed, line width=0.5pt, black!60},
+  lab/.style={font=\scriptsize, inner sep=1pt, black!75},
+]
+
+% ---- data ----
+\node[st] (data) {released\\corpus\\$174{,}883$};
+\node[st, right=4mm of data] (fact) {factorise\\$G$ \;+\; $(l,h,r)$\\flags};
+\node[st, right=4mm of fact] (mask) {independent\\masks\\geom.\ / scalar};
+
+% ---- encoders ----
+\node[fr, right=5mm of mask, yshift=6mm] (enc) {occupancy\\encoder\\$256\times192$};
+\node[fr, right=5mm of mask, yshift=-8mm] (sca) {scalar\\MLP};
+\node[fr, right=5mm of mask, yshift=-18mm] (spe) {frozen\\spectrum enc.\\$+$ read-outs};
+
+% ---- fusion and predictor ----
+\node[st, right=5mm of enc, yshift=-8mm] (fus) {fusion\\$273$ tokens};
+\node[st, right=5mm of fus] (gcl) {GCLCT\\8 blocks};
+\node[st, right=5mm of gcl] (dec) {decoder\\$64\times64$\\base or quad.};
+\node[st, right=4mm of dec] (out) {design $\hat G$\\$\hat l,\hat h,\hat r$};
+
+% ---- scoring ----
+\node[lo, below=7mm of dec] (sur) {frozen forward\\surrogate};
+\node[lo, below=7mm of out] (spec) {predicted\\spectrum};
+\node[lo, below=7mm of gcl] (loss) {losses\\latent $+$ physics};
+
+% ---- teacher band ----
+\node[th, below=22mm of fus] (tea) {EMA teacher\\complete $G$, true $(l,h,r)$\\$+$ fixed spectral FiLM};
+\node[th, left=5mm of tea] (tgt) {targets\\$\mathbf{z}_y,\ \mathbf{z}_y^{\mathrm{spec}},\ \mathbf{z}_y^{\mathrm{sc}}$};
+
+% ---- student edges ----
+\draw[ar] (data) -- (fact);
+\draw[ar] (fact) -- (mask);
+\draw[ar] (mask.east) -- ++(2mm,0) |- (enc.west);
+\draw[ar] (mask.east) -- ++(2mm,0) |- (sca.west);
+\draw[ar] (mask.east) -- ++(2mm,0) |- (spe.west);
+\draw[ar] (enc.east) -- (fus.west);
+\draw[ar] (sca.east) -- (fus.west);
+\draw[ar] (spe.east) -- ++(2mm,0) |- (fus.south west);
+\draw[ar] (fus) -- (gcl);
+\draw[ar] (gcl) -- (dec);
+\draw[ar] (dec) -- (out);
+\draw[ar] (out.south) -- (spec.north);
+\draw[ar] (spec.west) -- (sur.east);
+\draw[ar] (sur.west) -- (loss.south east);
+
+% ---- teacher edges ----
+\draw[tr] (data.south) -- ++(0,-30mm) -| (tea.west);
+\draw[tr] (tea.west) -- (tgt.east);
+\draw[tr] (tgt.north) -- ++(0,4mm) -| (loss.west);
+\draw[tr] (gcl.south) -- (loss.north);
+
+% ---- labels ----
+\node[lab, above=1mm of enc] {student (solid, trained)};
+\node[lab, below=1mm of tea] {teacher (dashed, no gradient)};
+
+\end{tikzpicture}
+\end{document}

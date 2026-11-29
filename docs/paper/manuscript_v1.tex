@@ -376,7 +376,7 @@ the encoder is deliberate: it is a released reference model, and allowing it to 
 would let the objective reshape the very representation the surrogate was trained
 against.
 
-\begin{figure}[h]
+\begin{figure}[t]
 \centering
 \includegraphics[width=0.70\textwidth]{figs/blocks_enc.pdf}
 \caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
@@ -455,13 +455,13 @@ starts near the data rather than in the surrogate's dead region, where a zero ge
 gives no usable gradient. These are approximate initial values and not the measured means
 of the corpus, which are $(2.750,\ 0.828,\ 4.489)$.
 
-\begin{figure}[h]
+\begin{figure}[t]
 \centering
 \includegraphics[width=0.70\textwidth]{figs/blocks_fuse.pdf}
 \caption{Fusion. The $256$ occupancy tokens, $16$ goal tokens and one scalar-summary token share one token bus, are concatenated into $273$ tokens of width $192$, and pass through two transformer blocks, so the goal tokens read the geometry before any prediction is attempted.}\label{fig:blocks_fuse}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[t]
 \centering
 \includegraphics[width=0.70\textwidth]{figs/blocks_pred.pdf}
 \caption{One GCLCT block from the eight-block stack. An affine-free layer norm and a FiLM modulation from the global spectrum vector precede each sub-layer, with a residual sum after every sub-layer; the middle sub-layer is the cross-attention over the $273$ fused tokens. The $257$ queries split into $256$ spatial outputs $\hat{\mathbf z}\in\mathbb{R}^{256\times192}$ and one scalar output $\hat{\mathbf s}_\Sigma\in\mathbb{R}^{1\times192}$.}\label{fig:blocks_pred}

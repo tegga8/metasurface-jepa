@@ -79,86 +79,74 @@ retrofit.
 
 \section{Introduction}\label{sec1}
 
-A metasurface is a flat optical element: a plane patterned with sub-wavelength scatterers,
-each shaped so that light passing through it leaves with a chosen phase and amplitude. Change
-the shapes and the element changes colour, focus or polarisation. Design is therefore a
-question about shape, and the question is harder than it looks for two reasons. The first is
-cost. Checking one candidate means solving Maxwell's equations through the structure, which
-takes minutes to hours at fabrication-grade resolution, so a solver cannot sit inside a loop
-that tries thousands of candidates. The second is ambiguity. Several different cells can
-produce nearly the same spectrum, so a target does not name one answer; it names a family.
+A metasurface is a flat optical element covered with sub-wavelength scatterers. Its optical
+behaviour comes from the shape of those scatterers, not from the material. To design one, we
+choose the shapes so that the transmitted spectrum matches a target.
 
-The standard remedy is to pay the solver bill once. A model is trained on a corpus of
-simulated designs and then answers new targets in a single pass, and the field has explored
-three ways of doing this: regress the shape directly~\cite{tandem,structuralcolor}, sample it
-from a conditional distribution~\cite{genmodel}, or retrieve it from a library. Each has a
-weakness that is easy to overlook. A point estimate has to pick one member of the family and
-tends to return their average. A distribution needs a sampler and a noise schedule, and its
-conditioning can be underused, because the training objective can be satisfied by the marginal
-of the data alone. Retrieval is exact inside the library and stops at its edge. Surveys reach
-the same conclusion from the applied side: what limits a photonic model is the representation
-it learns rather than its capacity, and a network never forced to use its conditioning will
-ignore it~\cite{empowering,ailarge,deepmetasurfaces,largescale}.
+Two things make this difficult. The first is cost. Checking a single design means solving
+Maxwell's equations through it, which takes minutes to hours, so a solver cannot be placed
+inside a loop that tries thousands of designs. The second is ambiguity. Different shapes can
+produce almost the same spectrum, so a target does not identify one design. It identifies a set
+of acceptable designs.
 
-This paper takes the second observation seriously and treats design as representation
-learning. The idea we borrow is the joint-embedding predictive architecture (JEPA)~\cite{ijepa}.
-Instead of asking a network to output the answer, one asks it to predict the internal
-representation of a part of its input that it cannot see, and supplies that target with a
-slowly updated copy of itself. For a design problem this is a good fit for three reasons: the
-model is rewarded for inferring what is missing rather than for copying what is present, the
-loss is computed in representation space so nuisance detail is not reconstructed, and a
-learned target lets the model keep several admissible answers instead of collapsing them into
-one. Masked autoencoding is the nearest relative but reconstructs pixels~\cite{mae}, which here
-would reward copying whatever structure is already visible. Every method of this family risks
-collapse, which is prevented by constraining the embedding statistics; VICReg combines an
-invariance term with a variance hinge and a covariance penalty~\cite{vicreg}, and conditioning
-is usually injected as feature-wise linear modulation~\cite{film}. We use all three, with
-separate jobs: FiLM carries a global condition at every block, tokens carry fine detail through
-attention, and a fixed modulation on the target keeps the condition from being optimised away.
+A common solution is to train a model on simulated examples and then answer new targets in one
+pass. Three versions of this exist: predict the shape directly~\cite{tandem,structuralcolor},
+sample it from a distribution~\cite{genmodel}, or retrieve it from a library. Each has a
+weakness. A direct prediction must choose one design from the set, and usually returns their
+average. A distribution needs sampling and a noise schedule. Retrieval works only inside its
+library. All three share a deeper problem: a model can lower its loss by learning the typical
+design in the data and then ignoring the target spectrum. Studies of photonic models report the
+same issue and attribute it to the learned representation rather than to model
+size~\cite{empowering,ailarge,deepmetasurfaces,largescale}.
 
-Applied to this data, that plan forced three decisions. First, the design had to be split
-before it could be hidden. The released corpus stores each sample as a three-channel image in
-which the lattice constant is written into every pixel, so hiding a patch of such an image
-leaks the constant through the pixels that remain; we therefore store occupancy and the three
-physical parameters separately, each with known or unknown flags, and assemble the image only
-where the surrogate needs it. Second, the spectrum had to steer the prediction in more than one
-place. It enters through a frozen released encoder and acts twice: as sixteen goal tokens that
-reach a fusion stage, and as a global vector applied as per-block modulation in the predictor.
-Third, the target had to be protected. A second, fixed copy of that modulation sits on the
-teacher, so the target cannot quietly become spectrum-free in order to make the loss easy.
-Conditioning of this kind is not new in isolation; what is unusual is making the three
-mechanisms address each other, which is what the evaluation of Section~\ref{sec4} is built to
-test.
+We therefore train the model to use the spectrum, instead of assuming that it will. The method
+we use is a joint-embedding predictive architecture (JEPA)~\cite{ijepa}. During training, part
+of the design is hidden, and the model predicts the internal representation of the hidden part
+from the visible part. The target for that prediction comes from a slowly updated copy of the
+model itself. This suits design problems because the model is trained to infer what is missing,
+not to copy what is present, and because a learned target allows several acceptable designs to
+remain acceptable. The closest alternative, masked autoencoding, reconstructs pixels~\cite{mae},
+which in this setting rewards copying. Methods of this type can collapse, so the embedding
+statistics are constrained: we use VICReg, which combines an invariance term, a variance hinge
+and a covariance penalty~\cite{vicreg}. Conditions are supplied by feature-wise linear
+modulation~\cite{film}. Here the three mechanisms have separate roles. FiLM carries a global
+condition, tokens carry detail through attention, and a fixed modulation on the target prevents
+the target from becoming independent of the spectrum.
 
-Learned representations exist for this domain already. MOCLIP trains a shared
-structural-spectral latent with a contrastive objective on a large experimental corpus~\cite{moclip}.
-The difference from this work is the training signal rather than the modality: MOCLIP aligns a
-geometry with its spectrum, whereas we predict the latent of a hidden region from what is
-visible, so partial observation, an incomplete cell with a partly known parameter vector, is
-the object of study rather than a by-product. The corpus, the split and the forward surrogate
-come from MetaDiT~\cite{metadit}, the closest prior work, which casts design as conditional
-generation with a diffusion transformer~\cite{dit,ddpm} over the broadcast image described
-above and reports $0.0801$ MAE and $48.25$ accumulated error on the released test split. Recent
-work also places the solver inside the generator, as a physics loss or a repair stage, and
-reports on its own protocol~\cite{mxdiffusion,metasr}, so we do not rank against it; large-scale
-pipelines in the same spirit~\cite{largescale,vr,roadmap,revisit} are where the cost of
-evaluating candidates, not the network, is the bottleneck. We keep MetaDiT's data, split and
-surrogate so that numbers are comparable, and change three things: the design is factorised
-into occupancy and explicit parameters; the generator is a deterministic JEPA rather than a
-diffusion process; and the spectral conditioning is held by a fixed target-side modulation. The
-first addresses the broadcast leak, the second replaces hundreds of sampling steps with one
-forward pass, and the third addresses the failure the surveys warn about, a condition present
-in the input but absent from the objective.
+Three practical decisions followed from the data. First, the design has to be split before any
+part of it can be hidden. The released corpus stores each sample as a three-channel image with
+the lattice constant written into every pixel, so hiding a patch still leaves that constant
+visible. We store occupancy and the three physical parameters separately, each with known or
+unknown flags, and rebuild the image only when the surrogate needs it. Second, the spectrum
+enters in two places: as sixteen goal tokens that reach a fusion stage, and as a global vector
+applied to every predictor block. Third, the target is protected, so the objective cannot be
+reduced by making the target ignore the spectrum.
 
-The result is a deterministic, goal-conditioned model with $11.4$M trainable parameters, about
-$2.9\times$ fewer than the released baseline, which reaches $0.0490\pm0.0013$ MAE on the
-held-out test split against $0.0803$ for MetaDiT-S scored under the same protocol. It passes a
-paired real-versus-deranged-goal test on $99.7\%$ of pure-inverse samples, $97.7\%$ with partial
-geometry and $93.0\%$ in retrofit, and because the corpus is exactly mirror symmetric we also
-train a constrained decoder variant that predicts one quadrant and mirrors it, reporting the
-measured trade-off rather than a free gain. The contributions are the factorised
-masking scheme, the two-path spectral conditioning with its protected target, and a measurement
-protocol that separates whether the goal is used from whether the design looks plausible.
+Learned representations already exist for this domain. MOCLIP trains a shared
+structural-spectral latent with a contrastive objective~\cite{moclip}. The difference here is
+the training signal, not the data type: MOCLIP aligns a geometry with its spectrum, while we
+predict a hidden region from the visible remainder, so partial observation is the task itself.
+The corpus, the split and the forward surrogate come from MetaDiT~\cite{metadit}, which
+formulates design as conditional generation with a diffusion transformer~\cite{dit,ddpm} over
+the three-channel image and reports $0.0801$ MAE and $48.25$ accumulated error on the released
+test split. Other recent work places the solver inside the generator, as a physics loss or a
+repair stage, and reports on its own protocol~\cite{mxdiffusion,metasr}; we therefore do not
+rank against it. We keep MetaDiT's data, split and surrogate so that the numbers are
+comparable, and change three things. The design is stored as occupancy plus explicit
+parameters. The generator is a deterministic JEPA instead of a diffusion process. The spectral
+condition is held in place by a fixed modulation on the target.
+
+The resulting model is deterministic and has $11.4$M trainable parameters, about $2.9\times$
+fewer than the released baseline. On the held-out test split it reaches
+$0.0490\pm0.0013$ MAE, against $0.0803$ for MetaDiT-S measured under the same protocol. In a
+paired test that compares the true target spectrum with a mismatched one, the true spectrum
+gives the lower error on $99.7\%$ of pure-inverse samples, $97.7\%$ with partial geometry and
+$93.0\%$ in retrofit. Because every pattern in the corpus is mirror symmetric, we also train a
+constrained decoder that predicts one quadrant and mirrors it, and we report its measured cost
+rather than presenting it as an improvement. The contributions are (i) a factorised masking
+scheme that hides geometry and parameters independently, (ii) a two-path spectral conditioning
+whose target cannot drop the spectrum, and (iii) an evaluation protocol that tests whether the
+target is used, separately from whether the design looks plausible.
 
 \section{Our Model}\label{sec3}
 

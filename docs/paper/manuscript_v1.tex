@@ -289,12 +289,6 @@ coefficients used by every occupancy-encoder block, one pair per block, and a si
 
 \subsubsection{Occupancy branch}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.72\textwidth]{figs/blocks_enc.pdf}
-\caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
-\end{figure}
-
 The occupancy encoder is a vision transformer~\cite{vit} over the cell. A convolution
 with kernel and stride four maps each non-overlapping $4\times4$ patch to a
 $192$-dimensional vector; the $64\times64$ grid becomes a $16\times16$ grid of tokens,
@@ -321,6 +315,12 @@ Layer normalisation has no learned affine parameters, so all modulation enters t
 and the two conditioning paths stay separable. This encoder never sees the spectrum. The
 spectrum reaches the model downstream, as goal tokens at fusion and as the global condition on
 the predictor.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{figs/blocks_enc.pdf}
+\caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
+\end{figure}
 
 \subsubsection{Spectrum branch}
 The spectrum goes through the released MetaDiT encoder~\cite{metadit}, which is frozen. It

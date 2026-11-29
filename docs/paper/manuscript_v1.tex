@@ -329,7 +329,7 @@ it move would let the objective reshape the representation the surrogate was tra
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{figs/blocks_enc.pdf}
+\includegraphics[width=0.90\textwidth]{figs/blocks_enc.pdf}
 \caption{Occupancy encoder. A $4\times4$ stride-4 convolution maps each non-overlapping patch to a 192-dimensional vector, giving $256$ tokens for the $64\times64$ cell. Six pre-norm blocks follow, each with a residual self-attention, a residual MLP and a FiLM transform whose coefficients come from the scalar branch. LN is layer normalisation, MHSA multi-head self-attention, MLP a feed-forward block, $\oplus$ a residual sum, and the brace marks the repeated stack.}\label{fig:blocks_enc}
 \end{figure}
 
@@ -391,13 +391,13 @@ These are starting values, not the corpus means, which are $(2.750,\ 0.828,\ 4.4
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{figs/blocks_fuse.pdf}
+\includegraphics[width=0.90\textwidth]{figs/blocks_fuse.pdf}
 \caption{Fusion. The $256$ occupancy tokens, $16$ goal tokens and one scalar-summary token share one token bus, are concatenated into $273$ tokens of width $192$, and pass through two transformer blocks, so the goal tokens read the geometry before any prediction is attempted.}\label{fig:blocks_fuse}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{figs/blocks_pred.pdf}
+\includegraphics[width=0.90\textwidth]{figs/blocks_pred.pdf}
 \caption{One GCLCT block from the eight-block stack. An affine-free layer norm and a FiLM modulation from the global spectrum vector precede each sub-layer, with a residual sum after every sub-layer; the middle sub-layer is the cross-attention over the $273$ fused tokens. The $257$ queries split into $256$ spatial outputs $\hat{\mathbf z}\in\mathbb{R}^{256\times192}$ and one scalar output $\hat{\mathbf s}_\Sigma\in\mathbb{R}^{1\times192}$.}\label{fig:blocks_pred}
 \end{figure}
 
@@ -475,30 +475,7 @@ The total objective is a weighted sum of nine terms,
 +\lambda_{\mathrm{st}}\mathcal{L}_{\mathrm{st}},
 \label{eq:loss}
 \end{equation}
-defined in Table~\ref{tab:losses}. The first three act on projected masked latents, the
-next two are direct supervision, and the last four tie the latent to the goal and to
-the parameters.
-
-\begin{table}[h]
-\centering
-\caption{Loss terms, weights and roles. $\mathcal{M}$ is the set of masked tokens and
-$\mathcal{U}$ the set of unknown parameters.}\label{tab:losses}
-\begin{tabular}{@{}llcl@{}}
-\toprule
-Term & Definition & Weight & Role \\
-\midrule
-$\mathcal{L}_{\mathrm{inv}}$ & MSE of projected prediction vs target on $\mathcal{M}$ & 25.0 & latent \\
-$\mathcal{L}_{\mathrm{var}}$ & VICReg variance hinge, $\gamma=1$ & 25.0 & latent \\
-$\mathcal{L}_{\mathrm{cov}}$ & VICReg off-diagonal covariance & 1.0 & latent \\
-$\mathcal{L}_{\mathrm{sc}}$ & L1 on unknown parameters $\mathcal{U}$ & 1.0 & scalars \\
-$\mathcal{L}_{\mathrm{occ}}$ & BCE on masked pixels & 1.0 & occupancy \\
-$\mathcal{L}_{\mathrm{ph}}$ & smooth-L1 on std-normalised spectra & 3.32 & physics \\
-$\mathcal{L}_{\mathrm{sum}}$ & L1 read-out of known parameters & 1.0 & scalars \\
-$\mathcal{L}_{\mathrm{cond}}$ & $1-\cos$ to the spectrum-conditioned target & 0.5 & latent \\
-$\mathcal{L}_{\mathrm{st}}$ & $1-\cos$ to the target scalar latent & 0.5 & latent \\
-\botrule
-\end{tabular}
-\end{table}
+The weights are $25.0$ for $\mathcal{L}_{\mathrm{inv}}$ and $\mathcal{L}_{\mathrm{var}}$, $1.0$ for $\mathcal{L}_{\mathrm{cov}}$, $\mathcal{L}_{\mathrm{sc}}$, $\mathcal{L}_{\mathrm{occ}}$ and $\mathcal{L}_{\mathrm{sum}}$, $3.32$ for $\mathcal{L}_{\mathrm{ph}}$, and $0.5$ for $\mathcal{L}_{\mathrm{cond}}$ and $\mathcal{L}_{\mathrm{st}}$. The first three act on projected masked latents, $\mathcal{L}_{\mathrm{sc}}$ and $\mathcal{L}_{\mathrm{sum}}$ are direct scalar supervision, and the last four tie the latent to the goal and to the parameters.
 
 The physics weight is the one coefficient that was measured rather than chosen. A
 sweep over five values showed a non-monotone response: small weights
@@ -601,25 +578,24 @@ $1.000$, $0.492$ and $0.250$ for A, B and C. The same mask is
 used across samples within a regime, as in the reference protocol; visible pixels are
 restored exactly at decode time.
 
-The primary spectral metric is the per-sample mean absolute error divided by the
-per-sample standard deviation of the target spectrum, which puts weak and strong
-responses on one scale. For comparability we also report the unnormalised mean absolute
-error (MAE) and the accumulated absolute error (AAE) over the full test split. Geometry
-quality is reported as intersection-over-union and $F_1$ on the occupied class, together
-with the predicted occupancy fraction; pixel accuracy is not used, because a decoder
-that predicts empty cells would score well on it.
+The main spectral metric is the per-sample mean absolute error divided by the per-sample
+standard deviation of the target spectrum, which puts weak and strong responses on one scale.
+For comparability we also report the unnormalised mean absolute error (MAE) and the accumulated
+absolute error (AAE) over the full test split. Geometry is scored by intersection-over-union
+and $F_1$ on the occupied class, together with the predicted occupancy fraction. We do not use
+pixel accuracy, because a decoder that predicts empty cells would score well on it.
 
-The per-sample error distribution has a heavy tail, so a mean-based verdict on a small
-batch is unstable. We gate on a paired statistic instead: for each sample we compare the
-error obtained with the true goal against the error obtained with a derangement of the
-batch's goals, and report the fraction of samples on which the true goal wins. The
-threshold is $0.75$, i.e.\ the true goal must beat the deranged goal on at least three
-more often than not. A deranged goal is a stronger control than an absent one, because
-it preserves the statistics of the condition while destroying its correspondence.
+The per-sample error has a heavy tail, so a mean over a small batch is unstable. We
+therefore gate on a paired statistic. For each sample we compare the error with the true goal
+against the error with a deranged goal taken from another sample in the batch, and report the
+fraction of samples where the true goal wins. The threshold is $0.75$, that is, the true goal
+must win on at least three quarters of the samples. A deranged goal is a stronger control than
+a missing one, because it keeps the statistics of the condition and removes only its
+correspondence.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.55\textwidth]{figs/masks.pdf}
+\includegraphics[width=0.46\textwidth]{figs/masks.pdf}
 \caption{What each regime reveals. White pixels are visible to the model and black pixels are
 hidden: (A) the whole cell is masked, so only the spectrum is supplied; (B) half the cell is
 visible and one parameter is known; (C) three quarters are visible and all three parameters are
@@ -629,35 +605,15 @@ decoded output.}\label{fig:masks}
 
 \subsection{Results}
 
-Over three training seeds on the full held-out test split ($n=17{,}489$) the base model
-reaches a mean absolute error of $0.0490\pm0.0013$, with a $95\%$ Student-$t$ interval of
-$[0.0459,0.0521]$, and an accumulated error of $29.51\pm0.74$. The locally reproduced
-MetaDiT-S model, scored on the same split by the same released surrogate, reaches $0.0803$
-and $48.34$; the $0.0801$ and $48.25$ that MetaDiT's paper reports come from its own
-scoring setup and are cited as the published reference, not as the like-for-like number.
-The comparison is therefore $0.0490$ against $0.0803$ (Table~\ref{tab:benchmark}). On
-trainable parameters the base model has $11.40$M against $32.57$M for the MetaDiT model
-specification, a factor of $2.9$; the $37.20$M sometimes quoted for MetaDiT-S includes its
-frozen released spectrum encoder and is a deployed count, not a trainable one, and we do
-not mix the two conventions.
-
-\begin{table}[h]
-\centering
-\caption{Held-out test split, pure inverse design, $n=17{,}489$. Mean $\pm$ standard
-deviation over three training seeds for our models; single released checkpoint for the
-baseline. Parameter counts are trainable parameters only; the $37.20$M deployed count for
-MetaDiT-S includes its frozen released spectrum encoder.}
-\label{tab:benchmark}
-\begin{tabular}{@{}lccc@{}}
-\toprule
-Model & Trainable parameters & MAE $\downarrow$ & AAE $\downarrow$ \\
-\midrule
-Ours, base & 11.40M & $\mathbf{0.0490 \pm 0.0013}$ & $\mathbf{29.51 \pm 0.74}$ \\
-Ours, symmetry variant & 11.57M & $0.0524 \pm 0.0014$ & $31.6 \pm 0.8$ \\
-MetaDiT-S~\cite{metadit} (reproduced) & 32.57M & 0.0803 & 48.34 \\
-\botrule
-\end{tabular}
-\end{table}
+On the full held-out test split ($n=17{,}489$) and three training seeds the base model
+reaches $0.0490\pm0.0013$ MAE, with a $95\%$ Student-$t$ interval of $[0.0459,0.0521]$, and
+$29.51\pm0.74$ AAE. The locally reproduced MetaDiT-S, scored on the same split by the same
+surrogate, reaches $0.0803$ and $48.34$. The $0.0801$ and $48.25$ in MetaDiT's paper come from
+its own scoring setup, so we cite them as the published reference and not as the like-for-like
+number. The comparison is $0.0490$ against $0.0803$ (the full split above). On trainable
+parameters the base model has $11.40$M against $32.57$M, a factor of $2.9$. The $37.20$M
+sometimes quoted for MetaDiT-S includes its frozen encoder and is a deployed count, which we
+do not mix with trainable ones.
 
 Fig.~\ref{fig:gate_abl}a gives the paired result for the three regimes on the validation split,
 $512$ samples per seed. A true spectrum produces a lower error than a mismatched one for
@@ -670,7 +626,7 @@ the spectrum has to play, so retrofit has the lowest error and the weakest gate.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{figs/gate_ablation.png}
+\includegraphics[width=0.88\textwidth]{figs/gate_ablation.png}
 \caption{(a) Paired real-versus-deranged gate on the validation split, $512$ samples per seed
 and three seeds; bars are means, dots are the individual seeds, and the dashed line is the
 $0.75$ win rate fixed in advance. (b) Controlled ablations on the canonical battery, one factor
@@ -678,47 +634,13 @@ at a time, test-split MAE; the base arm appears in both the size sweep and the o
 comparison because it is the shared control.}\label{fig:gate_abl}
 \end{figure}
 
-
-
-\begin{table}[h]
-\centering
-\caption{Behaviour at matched inputs. Ten held-out samples, one checkpoint per model, so
-these numbers are illustrative and not the ranking basis, which is
-Table~\ref{tab:benchmark}. The spectral error is the standard-deviation-normalised $L_1$
-distance between the surrogate response of the decoded design and the target, and the
-spectral correlation is taken over the $602$ real and imaginary components. MetaDiT-S is
-conditioned on the spectrum alone, so it has no partial or retrofit entry. Every number in this table comes from one run of the same ten items, so the table and the
-figures agree with each other. The checkpoints are the same as in Fig.~\ref{fig:designs}: the
-variant is its seed-0 run, and the base model is a 70\,000-step run trained with internal seed
-42; neither is one of the three seeds behind Table~\ref{tab:benchmark}, and the masks are a
-single independent draw rather than the benchmark's.}
-\label{tab:scenarios}
-\footnotesize
-\begin{tabular}{@{}llccc ccc@{}}
-\toprule
-Model & Regime & Masked & Known & MAE $\downarrow$ & Norm.\ spectral & Spectral & IoU \\
- & & fraction & scalars & & error $\downarrow$ & corr.\ $\uparrow$ & $\uparrow$ \\
-\midrule
-Base (unconstrained) & A & 1.00 & none & 0.0369 & 0.0637 & 0.991 & 0.788 \\
- & B & 0.50 & one & 0.0587 & 0.1007 & 0.981 & 0.926 \\
- & C & 0.25 & three & 0.0198 & 0.0340 & 0.996 & 0.962 \\
-\midrule
-Symmetry variant & A & 1.00 & none & 0.0320 & 0.0550 & 0.992 & 0.783 \\
- & B & 0.50 & one & 0.0597 & 0.1042 & 0.982 & 0.928 \\
- & C & 0.25 & three & 0.0127 & 0.0218 & 0.997 & 0.969 \\
-\midrule
-MetaDiT-S~\cite{metadit} & A & 1.00 & none & 0.0549 & 0.0961 & 0.986 & 0.739 \\
-\botrule
-\end{tabular}
-\end{table}
-
 A larger evaluation gives a similar result. On the hardest case, with the whole cell masked
 and all three parameters unknown, the base model reaches a win rate of $99.74\%$ over $1{,}536$
 pooled evaluation samples, and the symmetry variant reaches $99.35\%$, against the same $0.75$
 threshold. The $1{,}536$ are samples drawn under three evaluation seeds from one trained
 checkpoint. They are not three trained models.
 
-Table~\ref{tab:scenarios} sets the two decoders and the released baseline side by side on
+Table~the matched-input numbers above sets the two decoders and the released baseline side by side on
 the same ten held-out samples and the same three regimes. All three models follow the target
 in the pure inverse regime, with spectral correlations between $0.986$ and $0.992$, so the
 difference between them is not whether the spectrum is reproduced but how much of the
@@ -730,7 +652,7 @@ there because it is conditioned on the spectrum alone and receives neither a vis
 nor any parameter.
 
 The ten-sample ordering is not a ranking: here the variant reaches the lowest pure-inverse
-error, while on the full split of Table~\ref{tab:benchmark} it is the worse of the two by
+error, while on the full split of the full split above it is the worse of the two by
 about $7\%$. At ten samples that reversal is expected noise, so the full split remains the
 ranking basis.
 
@@ -762,7 +684,7 @@ and the narrow resonances are not, consistent with regression towards the condit
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.74\textwidth]{figs/compare_grid.png}
+\includegraphics[width=0.66\textwidth]{figs/compare_grid.png}
 \caption{Ten held-out test items. Rows: ground truth; the base model in the pure
 inverse, partial and retrofit regimes; the symmetry variant in the same three regimes; and
 the released baseline in the pure inverse regime, the only regime it is defined for. Each
@@ -773,7 +695,7 @@ baseline's row is visibly more blocky, a consequence of its $32\times32$ quadran
 masked samples of regimes B and C are drawn once for this figure. Each model is a single
 checkpoint: the symmetry variant is its seed-0 run, while the base model is a separate
 70\,000-step base-architecture run whose internal training seed is 42, not one of the three
-seeds behind Table~\ref{tab:benchmark}; the same applies to the metric tables quoted for
+seeds behind the full split above; the same applies to the metric tables quoted for
 these particular panels.}\label{fig:designs}
 \end{figure}
 

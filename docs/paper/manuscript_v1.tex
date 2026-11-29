@@ -200,60 +200,50 @@ The corpus stores each design in the broadcast form
 \mathbf{x}_1 = G\odot h,\qquad
 \mathbf{x}_2 = l/3,
 \end{equation}
-where $G$ is the binary occupancy map defined above and $\odot$ is the element-wise
-product. The operation is a mask, not a channel-wise transform: at every pixel inside the
-material the first channel holds $r/5$ and the second holds $h$, and at every pixel outside
-it both hold exactly zero, while the third channel carries the same value $l/3$ at every
-pixel of the cell. This is convenient for the surrogate and destructive for learning: $l$ is readable
-from any pixel, and a masked-region objective over the tensor is partly answerable without
-the region's neighbours. We therefore factorise every sample before it reaches the network,
+where $G$ is the binary occupancy map and $\odot$ is the element-wise product. This is a mask,
+not a transform of the channels. Inside the material the first channel holds $r/5$ and the
+second holds $h$. Outside it both are exactly zero. The third channel holds $l/3$ at every
+pixel. The encoding suits the surrogate and harms learning, because $l$ can be read from any
+single pixel, so a masked region can be partly filled in without looking at its neighbours. We
+therefore store each sample as occupancy plus three numbers,
 \begin{equation}
 (G, l, h, r) \;\longleftrightarrow\;
 \big(G\in\{0,1\}^{1\times64\times64},\ (l,h,r)\in\mathbb{R}^3\big),
 \label{eq:fact}
 \end{equation}
-and reassemble the broadcast tensor only when the surrogate has to be called.
+and build the three-channel image only when the surrogate is called.
 
-The practical consequence is that the two mask families become orthogonal
-controls. A spatial mask withholds geometry while leaving the parameters intact;
-a scalar mask withholds the parameters while leaving the geometry intact; and the
-two can be combined at arbitrary rates. On the broadcast tensor this separation is
-impossible, because a parameter is encoded as a region of the tensor itself, so
-masking a block of pixels also destroys part of the parameter signal and the two
-effects cannot be attributed. Because
-the transformation is exact in both directions, masking can be applied to the occupancy
-and to the parameters as two independent operations, which is what makes the three
-regimes of Section~\ref{sec4} well defined.
+This separation is what makes the experiments well defined. A spatial mask hides geometry and
+keeps the parameters. A scalar mask hides the parameters and keeps the geometry. The two can
+be combined at any rate. On the broadcast image this is impossible, because a parameter is
+stored as part of the image itself, so hiding pixels also destroys the parameter and the two
+effects cannot be told apart.
 
 
-The figures and the rest of this section use the following shorthand. LN is layer
-normalisation, applied per token across feature dimensions. MHSA is multi-head
-self-attention, which lets tokens exchange information through several attention heads in
-parallel. MLP is the feed-forward block applied after attention. FiLM is feature-wise
-linear modulation, which rescales and shifts feature channels with coefficients computed
+The rest of this section uses five abbreviations. LN is layer normalisation, applied per token
+across features. MHSA is multi-head self-attention, which lets tokens exchange information
+through several heads. MLP is the feed-forward block that follows attention. FiLM is
+feature-wise linear modulation, which scales and shifts channels using coefficients computed
 from a condition. EMA is an exponential moving average of weights, used for the teacher.
 Residual connections are written as
 \begin{equation}
 \mathbf{x}_{\mathrm{out}} = \mathbf{x} + f(\mathrm{LN}(\mathbf{x})),
 \end{equation}
-and every sub-layer in the model follows this form.
+and every sub-layer in the model has this form.
 
-Two FiLM placements must not be confused, because they sit at different points in the
-network. In the predictor, every block applies the spectrum condition three times, once
-before each sub-layer, in the order LN, FiLM, self-attention, residual; LN, FiLM,
-cross-attention, residual; LN, FiLM, MLP, residual. In the occupancy encoder, the scalar
-condition is applied once per block, after that block's residual output. The two use the
-same mechanism but different geometry.
+FiLM appears in two places and they are not the same. In the predictor, each block applies the
+spectrum condition three times, before self-attention, before cross-attention and before the
+MLP. In the occupancy encoder, the scalar condition is applied once per block, after the
+block's residual output.
 
 \subsection{Encoder}
 
-The encoder is deliberately split into three branches with different jobs: the scalar
-branch turns physical parameters into a modulation, the occupancy branch turns the cell
-into spatial tokens, and the spectrum branch turns the target into a condition. They
-meet only at the fusion stage.
+The encoder has three branches, each with one job. The scalar branch turns the physical
+parameters into a modulation. The occupancy branch turns the cell into spatial tokens. The
+spectrum branch turns the target into a condition. The branches meet only at fusion.
 
 \subsubsection{Scalar branch}
-The branch receives six numbers per sample,
+This branch receives six numbers per sample,
 \begin{equation}
 \mathbf{s} = [\, l,\ k_l,\ h,\ k_h,\ r,\ k_r \,],
 \end{equation}
@@ -275,21 +265,17 @@ applied as
 \mathbf{x} \;\mapsto\; \gamma_b\odot\mathbf{x}+\beta_b .
 \end{equation}
 
-One pair per block, rather than one pair shared across the depth of the encoder, gives the
-scalar path more capacity than a single shared modulation, so each block can in principle use
-the parameters differently. We do not claim that early and late blocks specialise in this way,
-because that was not measured; what is measured is that the modulation is present, and the
-scalar-dependence result of Section~\ref{sec4} shows that it is not yet used reliably. The modulation is applied
-after the block's residual sum, not inside the attention. Only the first block's attention
-therefore sees geometry alone; every later block attends over a representation the
-parameters have already modulated, so later attention weights do depend on the scalar
-inputs. The parameter path stays separable from the attention weights for inspection. The head is initialised with zero
-weights and with $\gamma$ biased to one, so the modulation is the identity at step zero
-and the network is free to leave it there. The second output is a $192$-dimensional
-summary token that enters the fusion stage; it is trained by its own read-out term,
-which gives the branch a gradient path that does not pass through the predictor, a
-detail that matters because otherwise the parameters reach the model only through a
-deep and easily-saturated route.
+We give each block its own pair rather than sharing one pair, so each block can use the
+parameters differently. We do not claim that early and late blocks specialise, because that was
+not measured. What is measured is that the modulation exists, and Section~\ref{sec4} shows that
+the model does not yet use it reliably. The modulation is applied after the block's residual
+sum, not inside the attention. Only the first block therefore attends to geometry alone. Every
+later block attends to a representation the parameters have already changed. The head starts
+with zero weights and with $\gamma$ biased to one, so the modulation is the identity at step
+zero. The second output is a $192$-dimensional summary token that goes to fusion. It has its
+own read-out term, which gives the branch a gradient path that does not pass through the
+predictor; without it the parameters reach the model only through a deep route that saturates
+easily.
 
 \subsubsection{Occupancy branch}
 The occupancy encoder is a vision transformer~\cite{vit} over the cell. A convolution

@@ -507,47 +507,43 @@ physics at all, while large weights improved it, and the best swept value was st
 improving at the top of the range. The value used here is therefore a lower bound on
 the optimum rather than a located maximum, and it is reported as such.
 
-Two conventions govern reproduction. The physics term normalises prediction and target
-by the per-sample standard deviation of the target spectrum, so a weakly responding
-sample contributes proportionally, and the implementation refuses to normalise below a
-floor of $10^{-3}$ rather than amplify noise. The same term is skipped on batches whose
-goal was dropped for guidance, because there the target would be the condition that was
-removed. Gradients reach the surrogate input but never its parameters: the surrogate is
-frozen, excluded from the optimiser, and asserted to receive no gradient at every step.
-Between the decoder and the surrogate the occupancy is thresholded at $0.5$ in the forward
-pass while the backward pass runs through the soft field, a straight-through estimator. The hard forward is not a detail of bookkeeping: the released surrogate's activations give a nearly dead
-gradient on soft occupancy fields, so the soft-forward path alone yields a physics term
-that looks healthy and trains nothing. This is the default in the training configuration
-and is enforced rather than optional when the physics weight is positive.
+Two conventions matter for reproduction. The physics term divides prediction and target by
+the per-sample standard deviation of the target spectrum, so a weak sample counts in
+proportion, and it never divides below $10^{-3}$, so noise is not amplified. The term is also
+skipped on batches where the goal was dropped, because there the target is the condition that
+was removed. Gradients reach the surrogate input and never its parameters, which are frozen,
+excluded from the optimiser and checked at every step. Between decoder and surrogate the
+occupancy is thresholded at $0.5$ going forward while the backward pass uses the soft field,
+a straight-through estimator. The hard forward is not bookkeeping. The released surrogate
+gives an almost dead gradient on soft occupancy, so the soft path alone produces a physics
+term that looks healthy and trains nothing. This is the default and is enforced whenever the
+physics weight is positive.
 
-Training uses AdamW~\cite{adamw} with a cosine schedule, batch size two with no gradient
-accumulation, $70{,}000$ optimiser steps, learning rate $3\times10^{-4}$, weight decay
-$10^{-4}$, $100$ warm-up steps and clipping at unit norm, for training seeds $0$, $1$ and
-$2$. At batch two and this corpus the run is approximately one pass over the $139{,}906$
-training samples, so it is one epoch rather than many. The checked-in configuration file
-carries a shorter default; the reported runs used the command-line override to $70{,}000$
-steps, and reproducing from the default without that override will not reproduce these
-numbers. Three curricula are applied. The masked
-fraction is sampled per sample and its distribution is ramped from an easy to a hard
-mixture over the first 3{,}000 steps. The physics weight is held at zero for 2{,}000
-steps and ramped in over 3{,}000, so the representation forms before the surrogate
-acts. The multi-target weights ramp in from step 1{,}000. The goal is dropped with
-probability $0.1$ so the model learns both conditional and unconditional predictions.
+Training uses AdamW~\cite{adamw} with a cosine schedule, batch size two and no gradient
+accumulation, $70{,}000$ steps, learning rate $3\times10^{-4}$, weight decay $10^{-4}$, $100$
+warm-up steps and clipping at unit norm, for seeds $0$, $1$ and $2$. At batch two this is about
+one pass over the $139{,}906$ training samples, so one epoch. The checked-in configuration has
+a shorter default; the reported runs used the command-line override to $70{,}000$ steps, and
+the default will not reproduce these numbers. Three schedules apply. The masked fraction ramps
+from an easy to a hard mixture over the first $3{,}000$ steps. The physics weight is zero for
+$2{,}000$ steps and ramps in over $3{,}000$, so the representation forms first. The
+multi-target weights ramp in from step $1{,}000$. The goal is dropped with probability $0.1$,
+so the model learns both conditional and unconditional prediction.
 
 \subsection{Decoder: base model and a symmetry-constrained variant}
 
-We verified the symmetry of the released data rather than assuming it: in all three
-splits, every occupancy map is invariant under both reflections,
+We checked the symmetry of the data instead of assuming it. In all three splits every
+occupancy map is invariant under both reflections,
 \begin{equation}
 G \;=\; \mathrm{fliplr}(G) \;=\; \mathrm{flipud}(G)
 \;=\; \mathrm{rot}_{180}(G),
 \label{eq:sym}
 \end{equation}
-with no exceptions over 174{,}883 patterns. The data therefore occupy the fixed-point set of the four-fold mirror group. That group has
-four elements, the identity, a left-right reflection, an up-down reflection, and their
-composition, a $180^{\circ}$ rotation; a pattern fixed by the group is unchanged by all four.
-A decoder that predicts all $64\times64$ pixels therefore spends three quarters of its output
-degrees of freedom on directions the data never use.
+with no exceptions over $174{,}883$ patterns. The data therefore lie in the fixed-point set of
+the four-fold mirror group, which has four elements: the identity, a left-right reflection, an
+up-down reflection and their composition, a $180^{\circ}$ rotation. A decoder that predicts all
+$64\times64$ pixels spends three quarters of its output freedom on directions the data never
+use.
 
 The base decoder, which every headline result in this paper uses, upsamples the
 $16\times16$ token grid to $32\times32$ with a FiLM block, applies two resolution-preserving
@@ -571,23 +567,20 @@ blocks and a $3\times3$ head; the mirroring has no parameters and costs nothing 
 inference. The variant therefore holds one quarter of the decoder's output degrees of
 freedom, and its parameter count is $11.57$M against the base model's $11.40$M.
 
-This bounds the model as well as helping it. Because symmetry is a property of the
-function class, an asymmetric design cannot be represented at all: on a corpus containing
-asymmetric unit cells the variant would fail silently, returning a symmetric approximation
-with a higher loss rather than an error. It is therefore a statement about this corpus, not
-about metasurfaces in general, and it is not free. Section~\ref{sec4} measures the cost:
-the variant is about $7\%$ worse in test MAE than the base decoder, with essentially
-unchanged occupancy IoU. We report it as a variant for that reason, not as an improvement.
+The constraint also limits the model. Symmetry is a property of the function class, so an
+asymmetric design cannot be represented at all. On a corpus with asymmetric cells the variant
+would fail quietly, returning a symmetric approximation with a larger loss instead of an
+error. It is a statement about this corpus, not about metasurfaces in general, and it is not
+free. Section~\ref{sec4} measures the cost: about $7\%$ worse test MAE than the base decoder,
+with occupancy IoU essentially unchanged. We report it as a variant for that reason.
 
 
-At inference the teacher and all losses are discarded. The student receives the target
-spectrum, the visible part of the occupancy and the known parameters. It predicts the
-masked latents, decodes the occupancy quadrant and the parameters, mirrors the quadrant,
-restores the visible pixels exactly, substitutes known parameters with their true
-values, assembles the broadcast tensor and optionally scores it with the surrogate.
-Restoration is identical in training and inference, so the model is never asked to
-reproduce information it was given, and the reported error never includes a quantity
-that was supplied.
+At inference the teacher and the losses are discarded. The model receives the target
+spectrum, the visible part of the cell and the known parameters. It predicts the masked
+latents, decodes occupancy and parameters, restores visible pixels exactly, substitutes known
+parameters with their true values, and builds the three-channel image if the surrogate is to
+score it. Restoration is the same in training and inference, so the model is never asked to
+reproduce something it was given, and no reported error includes a supplied quantity.
 
 \section{Experimental Evaluation and Results}\label{sec4}
 

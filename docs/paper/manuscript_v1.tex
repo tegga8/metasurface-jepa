@@ -646,7 +646,6 @@ about metasurfaces in general, and it is not free. Section~\ref{sec4} measures t
 the variant is about $7\%$ worse in test MAE than the base decoder, with essentially
 unchanged occupancy IoU. We report it as a variant for that reason, not as an improvement.
 
-\subsection{Inference}
 
 At inference the teacher and all losses are discarded. The student receives the target
 spectrum, the visible part of the occupancy and the known parameters. It predicts the
@@ -672,17 +671,9 @@ Masking is applied on the $16\times16$ token grid, so a mask is a set of $4\time
 pixel blocks. For each regime we draw one to four axis-aligned rectangles, each at
 least three tokens on a side, and accept the draw whose masked fraction is closest to
 the requested value within a two-percent tolerance. The achieved fractions are
-$1.000$, $0.492$ and $0.250$ for A, B and C (Fig.~\ref{fig:masks}). The same mask is
+$1.000$, $0.492$ and $0.250$ for A, B and C. The same mask is
 used across samples within a regime, as in the reference protocol; visible pixels are
 restored exactly at decode time.
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figs/masks.pdf}
-\caption{What each regime reveals. White pixels are visible to the model; black pixels
-must be generated. Row 2 hides the whole cell (spectrum only), row 3 hides half in two
-bands, row 4 hides a quarter, leaving a vertical strip and a notch.}\label{fig:masks}
-\end{figure}
 
 The primary spectral metric is the per-sample mean absolute error divided by the
 per-sample standard deviation of the target spectrum, which puts weak and strong

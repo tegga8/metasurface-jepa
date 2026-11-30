@@ -40,7 +40,7 @@ if "meep" not in sys.modules:
     _mp.Vector3 = lambda *a, **k: None
     sys.modules["meep"] = _mp
 
-import _meep_novel as h  # noqa: E402
+from scripts.diagnostics import meep_novel as h  # noqa: E402  (moved out of the repo root during the cleanup)
 
 
 def test_default_protocol_is_adaptive():

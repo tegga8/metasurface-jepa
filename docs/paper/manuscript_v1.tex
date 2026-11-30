@@ -681,8 +681,11 @@ the same ten held-out samples and the same three regimes. All three models follo
 in the pure inverse regime, with spectral correlations between $0.986$ and $0.992$, so the
 difference between them is not whether the spectrum is reproduced but how much of the
 geometry is recovered: on these samples the occupancy IoU is $0.79$ for the base model and
-$0.74$ for MetaDiT, while the two agree closely on the spectral error. Correlations run from
-$0.981$ to $0.997$ across all arms. In partial and retrofit
+$0.74$ for MetaDiT, while the two agree closely on the spectral error. Retaining part of the
+cell raises the IoU to $0.88$ in the partial regime and $0.93$ in retrofit for the base
+model, and to $0.88$ and $0.95$ for the symmetry variant, which is the expected effect of
+handing the decoder a region it does not have to invent. Correlations run from $0.981$ to
+$0.997$ across all arms. In partial and retrofit
 the supplied information dominates and the errors fall, as expected; MetaDiT has no entry
 there because it is conditioned on the spectrum alone and receives neither a visible region
 nor any parameter.

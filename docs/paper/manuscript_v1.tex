@@ -494,32 +494,29 @@ The total objective is a weighted sum of nine terms,
 +\lambda_{\mathrm{st}}\mathcal{L}_{\mathrm{st}},
 \label{eq:loss}
 \end{equation}
-The weights are $25.0$ for $\mathcal{L}_{\mathrm{inv}}$ and $\mathcal{L}_{\mathrm{var}}$,
-$1.0$ for $\mathcal{L}_{\mathrm{cov}}$, $\mathcal{L}_{\mathrm{sc}}$, $\mathcal{L}_{\mathrm{occ}}$
-and $\mathcal{L}_{\mathrm{sum}}$, $3.32$ for $\mathcal{L}_{\mathrm{ph}}$, and $0.5$ for
-$\mathcal{L}_{\mathrm{cond}}$ and $\mathcal{L}_{\mathrm{st}}$. Each term does one job.
+Each term does one job, and the weight in front of it sets how much of the gradient it takes.
 
-\begin{itemize}
-\item[$\mathcal{L}_{\mathrm{inv}}$] pulls the predicted occupancy latents towards the teacher's
-latents at the masked tokens, so the model is trained to supply what it cannot see.
-\item[$\mathcal{L}_{\mathrm{var}}$] is a hinge on the spread of each latent dimension across a
-batch. It stops the model from making every prediction the same, and it stops penalising once
-that spread reaches the target value.
-\item[$\mathcal{L}_{\mathrm{cov}}$] penalises correlation between different latent dimensions, so
-the representation does not store the same information twice.
-\item[$\mathcal{L}_{\mathrm{cond}}$] is a cosine distance to the target built with the true
-spectrum. This is the term that cannot be reduced without using the goal.
-\item[$\mathcal{L}_{\mathrm{st}}$] is a cosine distance between the predicted scalar latent and
-the teacher's scalar summary, so the parameter path is trained to carry its own content.
-\item[$\mathcal{L}_{\mathrm{occ}}$] is direct supervision of the decoded cell against the true
-cell, applied where tokens were masked.
-\item[$\mathcal{L}_{\mathrm{sc}}$] is direct supervision of the three parameter values where they
+\begin{enumerate}
+\item $\mathcal{L}_{\mathrm{inv}}$, weight $25.0$: pulls the predicted occupancy latents towards
+the teacher's latents at the masked tokens, so the model is trained to supply what it cannot see.
+\item $\mathcal{L}_{\mathrm{var}}$, weight $25.0$: a hinge on the spread of each latent dimension
+across a batch. It stops every prediction being the same, and stops penalising once that spread
+reaches its target.
+\item $\mathcal{L}_{\mathrm{cov}}$, weight $1.0$: penalises correlation between latent
+dimensions, so the representation does not store the same information twice.
+\item $\mathcal{L}_{\mathrm{cond}}$, weight $0.5$: a cosine distance to the target built with the
+true spectrum. This is the term that cannot be reduced without using the goal.
+\item $\mathcal{L}_{\mathrm{st}}$, weight $0.5$: a cosine distance between the predicted scalar
+latent and the teacher's scalar summary, so the parameter path carries its own content.
+\item $\mathcal{L}_{\mathrm{occ}}$, weight $1.0$: supervises the decoded cell against the true
+cell at the masked tokens.
+\item $\mathcal{L}_{\mathrm{sc}}$, weight $1.0$: supervises the three parameter values where they
 are unknown.
-\item[$\mathcal{L}_{\mathrm{sum}}$] is an L1 read-out of the known parameters, which keeps the
-summary token tied to the values it was built from.
-\item[$\mathcal{L}_{\mathrm{ph}}$] is the physics term: an L1 distance between the surrogate
-response of the decoded design and the target spectrum, normalised per sample.
-\end{itemize}
+\item $\mathcal{L}_{\mathrm{sum}}$, weight $1.0$: an L1 read-out of the known parameters, which
+keeps the summary token tied to the values it was built from.
+\item $\mathcal{L}_{\mathrm{ph}}$, weight $3.32$: the physics term, an L1 distance between the
+surrogate response of the decoded design and the target spectrum, normalised per sample.
+\end{enumerate}
 
 The physics weight was measured, not chosen. A sweep over five values was non-monotone:
 small weights ($0.03$ and $0.1$) made the pure-inverse error \emph{worse} than training with no

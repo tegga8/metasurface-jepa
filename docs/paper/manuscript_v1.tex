@@ -149,20 +149,6 @@ scheme that hides geometry and parameters independently, (ii) a two-path spectra
 whose target cannot drop the spectrum, and (iii) an evaluation protocol that tests whether the
 target is used, separately from whether the design looks plausible.
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{figs/fig_overview.pdf}
-\caption{The project in one view. The physical problem is a unit cell whose transmitted spectrum
-is set by its shape. The data are factorised into a $64\times64$ occupancy map and three
-parameters carrying known or unknown flags, so the two families are masked independently. The
-model encodes each family, conditions on the target spectrum through a frozen encoder, fuses the
-branches, completes the latent over eight predictor blocks and decodes the design and its
-parameters. A frozen forward surrogate scores the decoded design, which supplies the physics
-term; the dashed band is the exponential-moving-average teacher, which sees the complete cell and
-supplies the latent targets. Solid arrows are trained, dashed arrows carry no gradient.}
-\label{fig:overview}
-\end{figure}
-
 \section{Our Model}\label{sec3}
 
 \begin{figure}[H]

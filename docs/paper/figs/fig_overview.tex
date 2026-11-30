@@ -1,0 +1,74 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\begin{document}
+\begin{tikzpicture}[
+  >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize,
+              inner sep=3.5pt, minimum height=7mm, line width=0.5pt},
+  phys/.style={box, fill=blue!8},
+  dat/.style={box, fill=green!9},
+  mod/.style={box, fill=orange!12},
+  outb/.style={box, fill=white, line width=0.8pt},
+  ar/.style={->, line width=0.6pt, black!85},
+  tarr/.style={->, dashed, line width=0.55pt, black!55},
+  zone/.style={draw=black!30, dashed, rounded corners=6pt, inner sep=8pt},
+  ztitle/.style={font=\footnotesize\bfseries, black!70, anchor=south west},
+]
+
+% ---------------- zone 1: the physical problem ----------------
+\node[phys] (wave) at (0,0) {incident\\wave};
+\node[phys, right=7mm of wave] (ms) {metasurface\\unit cell};
+\node[phys, right=7mm of ms] (spec) {transmitted\\spectrum};
+\draw[ar] (wave) -- (ms);
+\draw[ar] (ms) -- (spec);
+\node[zone, fit=(wave)(ms)(spec)] (z1) {};
+\node[ztitle] at (z1.north west) {physical problem};
+
+% ---------------- zone 2: what the model is given ----------------
+\node[dat, right=26mm of spec] (occ) {$64\times64$\\occupancy $G$};
+\node[dat, below=5mm of occ] (par) {three parameters\\$+$ known flags};
+\node[dat, right=7mm of occ] (mask) {mask each\\family separately};
+\draw[ar] (occ.east) -- ++(3mm,0) |- (mask.west);
+\draw[ar] (par.east) -- ++(3mm,0) |- (mask.west);
+\node[zone, fit=(occ)(par)(mask)] (z2) {};
+\node[ztitle] at (z2.north west) {factorised data};
+
+% ---------------- zone 3: the model ----------------
+\node[mod, right=16mm of mask, yshift=9mm] (enc_occ) {occupancy\\encoder};
+\node[mod, right=16mm of mask] (enc_spe) {frozen spectrum\\encoder};
+\node[mod, right=16mm of mask, yshift=-9mm] (enc_sca) {scalar\\MLP};
+\node[mod, right=8mm of enc_spe] (fus) {fusion};
+\node[mod, right=7mm of fus] (pred) {predictor\\$8$ blocks};
+\node[mod, right=7mm of pred] (dec) {decoder};
+\node[outb, right=7mm of dec] (design) {design $\hat G$\\$\hat l,\hat h,\hat r$};
+\draw[ar] (mask.east) -- ++(4mm,0) |- (enc_occ.west);
+\draw[ar] (mask.east) -- (enc_spe.west);
+\draw[ar] (mask.east) -- ++(4mm,0) |- (enc_sca.west);
+\draw[ar] (enc_occ.east) -- ++(3mm,0) |- (fus.west);
+\draw[ar] (enc_spe.east) -- (fus.west);
+\draw[ar] (enc_sca.east) -- ++(3mm,0) |- (fus.west);
+\draw[ar] (fus) -- (pred);
+\draw[ar] (pred) -- (dec);
+\draw[ar] (dec) -- (design);
+
+% surrogate and physics term
+\node[mod, below=13mm of pred] (sur) {frozen forward\\surrogate};
+\node[mod, below=13mm of dec] (phys) {physics\\loss};
+\draw[ar] (design.south) -- ++(0,-5mm) -| (sur.north);
+\draw[ar] (sur.east) -- (phys.west);
+\draw[ar] (phys.north) -- ++(0,3mm) -| (pred.south);
+
+% teacher
+\node[mod, below=13mm of fus, xshift=-7mm, fill=black!8] (tea) {EMA teacher\\complete cell};
+\draw[tarr] (tea.north) -- (fus.south);
+\draw[tarr] (tea.east) -- ++(3mm,0) |- (sur.west);
+
+\node[zone, fit=(enc_occ)(enc_spe)(enc_sca)(fus)(pred)(dec)(design)(sur)(phys)(tea)] (z3) {};
+\node[ztitle] at (z3.north west) {model, trained end to end};
+
+% zone-to-zone arrows
+\draw[ar] (z1.east) -- (z2.west);
+\draw[ar] (z2.east) -- (z3.west);
+\end{tikzpicture}
+\end{document}
